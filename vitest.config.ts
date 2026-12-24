@@ -16,6 +16,7 @@ export default defineConfig({
       reporter: ["text", "html"],
       include: [
         "lib/r2Quota.ts",
+        "lib/r2Usage.ts",
         "lib/mediaOptimize.ts",
         "lib/storage.ts",
         "lib/permissions.ts",

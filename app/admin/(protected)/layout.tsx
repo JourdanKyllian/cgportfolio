@@ -92,11 +92,7 @@ export default function AdminProtectedLayout({
         data: { session },
       } = await supabase!.auth.getSession();
 
-      if (
-        !session ||
-        session.user.id !== process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID
-      ) {
-        if (session) await supabase!.auth.signOut();
+      if (!session) {
         router.replace("/admin/login");
         return;
       }
@@ -116,8 +112,7 @@ export default function AdminProtectedLayout({
       }
       if (
         (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") &&
-        session?.access_token &&
-        session.user.id === process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID
+        session?.access_token
       ) {
         void fetch("/api/admin/session", {
           method: "POST",
