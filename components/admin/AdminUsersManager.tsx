@@ -61,8 +61,13 @@ export function AdminProfilePanel() {
   const [currentUser, setCurrentUser] = useState<AdminUserRecord>(
     DEFAULT_ADMIN_USERS[0]
   );
-  const [profilePassword, setProfilePassword] = useState("");
-  const [showProfilePassword, setShowProfilePassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
@@ -79,16 +84,46 @@ export function AdminProfilePanel() {
     return () => clearTimeout(t);
   }, [feedback]);
 
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 4500);
+    return () => clearTimeout(t);
+  }, [error]);
+
+  const canSubmit =
+    currentPassword.trim().length > 0 &&
+    newPassword.trim().length > 0 &&
+    confirmPassword.trim().length > 0;
+
   const handleSaveProfilePassword = (e: React.FormEvent) => {
     e.preventDefault();
-    if (profilePassword.trim().length < 8) {
-      setFeedback("Votre nouveau mot de passe doit contenir au moins 8 caractères.");
+    setError(null);
+
+    if (!currentPassword.trim()) {
+      setError("Veuillez saisir votre mot de passe actuel.");
       return;
     }
-    setProfilePassword("");
-    setShowProfilePassword(false);
+    if (newPassword.trim().length < 8) {
+      setError("Le nouveau mot de passe doit contenir au moins 8 caractères.");
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setError("Le nouveau mot de passe doit être différent de l'actuel.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("La confirmation ne correspond pas au nouveau mot de passe.");
+      return;
+    }
+
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setShowCurrent(false);
+    setShowNew(false);
+    setShowConfirm(false);
     setFeedback(
-      "Mot de passe personnel prêt à être mis à jour (actif dès le branchement Supabase Auth)."
+      "Mot de passe personnel vérifié et prêt à être mis à jour (actif dès le branchement Supabase Auth)."
     );
   };
 
@@ -144,64 +179,137 @@ export function AdminProfilePanel() {
             </div>
           )}
 
-          <form
-            onSubmit={handleSaveProfilePassword}
-            className="flex flex-col gap-3 sm:flex-row sm:items-end"
-          >
-            <div className="flex-1 sm:max-w-md">
-              <label
-                htmlFor="profile-new-password"
-                className="block text-[10px] font-semibold tracking-[0.14em] text-cg-ink uppercase"
+          {error && (
+            <div className="flex items-center justify-between gap-2 border border-red-300 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-800">
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={() => setError(null)}
+                className="cursor-pointer"
               >
-                Modifier mon mot de passe
-              </label>
-              <div className="mt-1.5 flex items-center border border-cg-shellstone bg-cg-swan/40 focus-within:border-cg-royale focus-within:bg-cg-white">
-                <input
-                  id="profile-new-password"
-                  type={showProfilePassword ? "text" : "password"}
-                  value={profilePassword}
-                  onChange={(e) => setProfilePassword(e.target.value)}
-                  placeholder="Minimum 8 caractères"
-                  className="h-10 flex-1 bg-transparent px-3 text-sm focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowProfilePassword((prev) => !prev)}
-                  aria-label={
-                    showProfilePassword
-                      ? "Masquer le mot de passe"
-                      : "Afficher le mot de passe"
-                  }
-                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center text-cg-muted hover:text-cg-royale"
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={handleSaveProfilePassword} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label
+                  htmlFor="profile-current-password"
+                  className="block text-[10px] font-semibold tracking-[0.14em] text-cg-ink uppercase"
                 >
-                  {showProfilePassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
+                  Mot de passe actuel *
+                </label>
+                <div className="mt-1.5 flex items-center border border-cg-shellstone bg-cg-swan/40 focus-within:border-cg-royale focus-within:bg-cg-white">
+                  <input
+                    id="profile-current-password"
+                    type={showCurrent ? "text" : "password"}
+                    value={currentPassword}
+                    onChange={(e) => {
+                      setCurrentPassword(e.target.value);
+                      setError(null);
+                    }}
+                    placeholder="Mot de passe actuel"
+                    className="h-10 flex-1 bg-transparent px-3 text-sm focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrent((prev) => !prev)}
+                    aria-label={
+                      showCurrent ? "Masquer le mot de passe" : "Afficher le mot de passe"
+                    }
+                    className="inline-flex h-10 w-9 cursor-pointer items-center justify-center text-cg-muted hover:text-cg-royale"
+                  >
+                    {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="profile-new-password"
+                  className="block text-[10px] font-semibold tracking-[0.14em] text-cg-ink uppercase"
+                >
+                  Nouveau mot de passe *
+                </label>
+                <div className="mt-1.5 flex items-center border border-cg-shellstone bg-cg-swan/40 focus-within:border-cg-royale focus-within:bg-cg-white">
+                  <input
+                    id="profile-new-password"
+                    type={showNew ? "text" : "password"}
+                    value={newPassword}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      setError(null);
+                    }}
+                    placeholder="Minimum 8 caractères"
+                    className="h-10 flex-1 bg-transparent px-3 text-sm focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNew((prev) => !prev)}
+                    aria-label={
+                      showNew ? "Masquer le mot de passe" : "Afficher le mot de passe"
+                    }
+                    className="inline-flex h-10 w-9 cursor-pointer items-center justify-center text-cg-muted hover:text-cg-royale"
+                  >
+                    {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="profile-confirm-password"
+                  className="block text-[10px] font-semibold tracking-[0.14em] text-cg-ink uppercase"
+                >
+                  Confirmer le nouveau *
+                </label>
+                <div className="mt-1.5 flex items-center border border-cg-shellstone bg-cg-swan/40 focus-within:border-cg-royale focus-within:bg-cg-white">
+                  <input
+                    id="profile-confirm-password"
+                    type={showConfirm ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      setError(null);
+                    }}
+                    placeholder="Répéter le mot de passe"
+                    className="h-10 flex-1 bg-transparent px-3 text-sm focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirm((prev) => !prev)}
+                    aria-label={
+                      showConfirm ? "Masquer le mot de passe" : "Afficher le mot de passe"
+                    }
+                    className="inline-flex h-10 w-9 cursor-pointer items-center justify-center text-cg-muted hover:text-cg-royale"
+                  >
+                    {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={profilePassword.trim().length === 0}
-              className={`inline-flex h-10 items-center gap-1.5 px-5 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
-                profilePassword.trim().length > 0
-                  ? "cursor-pointer bg-cg-royale text-cg-white hover:bg-cg-sapphire"
-                  : "cursor-not-allowed border border-cg-shellstone bg-cg-swan text-cg-muted"
-              }`}
-            >
-              <Check className="h-3.5 w-3.5" />
-              Mettre à jour
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cg-shellstone/70 pt-3">
+              <p className="text-[11px] text-cg-muted">
+                Pour des raisons de sécurité, votre mot de passe actuel sera
+                revérifié par Supabase Auth avant la modification.
+              </p>
+              <button
+                type="submit"
+                disabled={!canSubmit}
+                className={`inline-flex h-9 items-center gap-1.5 px-5 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
+                  canSubmit
+                    ? "cursor-pointer bg-cg-royale text-cg-white hover:bg-cg-sapphire"
+                    : "cursor-not-allowed border border-cg-shellstone bg-cg-swan text-cg-muted"
+                }`}
+              >
+                <Check className="h-3.5 w-3.5" />
+                Mettre à jour
+              </button>
+            </div>
           </form>
-
-          <p className="border-l-2 border-cg-quicksand bg-cg-swan/40 px-3 py-2 text-[11px] text-cg-muted">
-            Vos informations personnelles et votre mot de passe sont gérés ici.
-            Pour gérer les comptes délégués, utilisez l&apos;onglet{" "}
-            <strong className="text-cg-black">Utilisateurs &amp; Droits</strong>.
-          </p>
         </div>
       </section>
     </div>
@@ -793,60 +901,64 @@ export function AdminUsersManager() {
       {/* Modale de confirmation si retour avec modifications non sauvegardées */}
       {isLeaveModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-cg-black/60 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-cg-black/60 p-4 backdrop-blur-[2px]"
           onClick={() => setIsLeaveModalOpen(false)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="leave-modal-title"
         >
           <div
-            className="w-full max-w-md border border-cg-shellstone bg-cg-white shadow-2xl"
+            className="w-full max-w-lg overflow-hidden border border-cg-shellstone bg-cg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-cg-shellstone bg-cg-royale px-5 py-3.5 text-cg-white">
-              <h3
-                id="leave-modal-title"
-                className="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase"
-              >
-                <AlertTriangle className="h-4 w-4 text-cg-quicksand" />
-                Modifications non enregistrées
-              </h3>
+            <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4">
+              <div className="flex items-start gap-3.5">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center bg-amber-50 text-amber-700 ring-1 ring-amber-200">
+                  <AlertTriangle className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3
+                    id="leave-modal-title"
+                    className="text-base font-semibold text-cg-black"
+                  >
+                    Modifications non enregistrées
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-cg-muted">
+                    Vous avez des changements en attente pour{" "}
+                    <strong className="text-cg-ink">{editingUser?.name}</strong>.
+                    Sauvegardez-les avant de quitter pour ne rien perdre.
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setIsLeaveModalOpen(false)}
-                aria-label="Rester sur la fiche"
-                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center text-cg-white/80 hover:text-cg-white"
+                aria-label="Fermer"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center text-cg-muted transition-colors hover:bg-cg-swan hover:text-cg-black"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-4 p-5">
-              <p className="text-sm leading-relaxed text-cg-ink">
-                Êtes-vous sûr de vouloir partir ? Sauvegardez vos modifications
-                avant de les perdre.
-              </p>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cg-shellstone pt-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsLeaveModalOpen(false);
-                    handleSaveDetail(true);
-                  }}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 border border-cg-royale bg-cg-white px-4 text-xs font-semibold text-cg-royale uppercase transition-colors hover:bg-cg-swan"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  Sauvegarder et quitter
-                </button>
-                <button
-                  type="button"
-                  onClick={closeUserDetail}
-                  className="h-9 cursor-pointer bg-cg-royale px-4 text-xs font-bold tracking-[0.1em] text-cg-white uppercase transition-colors hover:bg-red-700"
-                >
-                  Partir sans sauvegarder
-                </button>
-              </div>
+            <div className="grid grid-cols-1 gap-3 border-t border-cg-shellstone bg-cg-swan/50 px-6 py-4 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLeaveModalOpen(false);
+                  handleSaveDetail(true);
+                }}
+                className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 border border-cg-royale bg-cg-white px-4 text-xs font-semibold tracking-[0.08em] text-cg-royale uppercase transition-colors hover:bg-cg-royale/5"
+              >
+                <Check className="h-3.5 w-3.5 shrink-0" />
+                Sauvegarder et quitter
+              </button>
+              <button
+                type="button"
+                onClick={closeUserDetail}
+                className="inline-flex h-10 cursor-pointer items-center justify-center bg-cg-royale px-4 text-xs font-bold tracking-[0.08em] text-cg-white uppercase transition-colors hover:bg-red-700"
+              >
+                Quitter sans sauvegarder
+              </button>
             </div>
           </div>
         </div>
