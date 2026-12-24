@@ -10,10 +10,14 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  UserCircle2,
   Users,
   X,
 } from "lucide-react";
-import { AdminUsersManager } from "@/components/admin/AdminUsersManager";
+import {
+  AdminProfilePanel,
+  AdminUsersManager,
+} from "@/components/admin/AdminUsersManager";
 import {
   R2_BYTES_PER_GB,
   R2_FREE_TIER_BYTES,
@@ -65,10 +69,10 @@ function parseLocaleFloat(raw: string): number {
   return Number.parseFloat(normalized);
 }
 
-type ReglagesTab = "r2" | "users";
+type ReglagesTab = "profile" | "r2" | "users";
 
 export default function AdminReglagesPage() {
-  const [activeTab, setActiveTab] = useState<ReglagesTab>("r2");
+  const [activeTab, setActiveTab] = useState<ReglagesTab>("profile");
 
   // État réellement enregistré
   const [saved, setSaved] = useState<SavedQuotaState>({
@@ -276,8 +280,20 @@ export default function AdminReglagesPage() {
           >
             <button
               type="button"
-              onClick={() => setActiveTab("r2")}
+              onClick={() => setActiveTab("profile")}
               className={`inline-flex h-9 cursor-pointer items-center gap-2 px-4 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
+                activeTab === "profile"
+                  ? "bg-cg-royale text-cg-white"
+                  : "text-cg-ink hover:bg-cg-swan hover:text-cg-royale"
+              }`}
+            >
+              <UserCircle2 className="h-3.5 w-3.5" />
+              Mon profil
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("r2")}
+              className={`inline-flex h-9 cursor-pointer items-center gap-2 border-l border-cg-shellstone px-4 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
                 activeTab === "r2"
                   ? "bg-cg-royale text-cg-white"
                   : "text-cg-ink hover:bg-cg-swan hover:text-cg-royale"
@@ -311,7 +327,9 @@ export default function AdminReglagesPage() {
         </div>
       </header>
 
-      {activeTab === "users" ? (
+      {activeTab === "profile" ? (
+        <AdminProfilePanel />
+      ) : activeTab === "users" ? (
         <AdminUsersManager />
       ) : (
       <div className="mx-auto w-full max-w-4xl flex-1 space-y-4">

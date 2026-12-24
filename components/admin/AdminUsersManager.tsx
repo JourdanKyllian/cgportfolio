@@ -2,13 +2,18 @@
 
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  Eye,
+  EyeOff,
   KeyRound,
-  Lock,
+  Mail,
   Plus,
   Shield,
   Trash2,
+  UserCircle2,
   UserPlus,
-  Users,
   X,
 } from "lucide-react";
 import {
@@ -17,13 +22,10 @@ import {
   DEFAULT_ADMIN_USERS,
   createMemberUser,
   getGroupPageIds,
-  toggleUserPermission,
   type AdminPageDef,
   type AdminPageId,
   type AdminUserRecord,
 } from "@/lib/permissions";
-
-type UsersSubTab = "list" | "access";
 
 const GROUPS: readonly AdminPageDef["group"][] = [
   "Portfolio",
@@ -46,15 +48,183 @@ function loadInitialUsers(): AdminUserRecord[] {
   }
 }
 
-export function AdminUsersManager() {
-  const [subTab, setSubTab] = useState<UsersSubTab>("list");
-  const [users, setUsers] = useState<AdminUserRecord[]>([...DEFAULT_ADMIN_USERS]);
-  const [selectedUserId, setSelectedUserId] = useState<string>(
-    DEFAULT_ADMIN_USERS[0].id
-  );
+function samePermissions(
+  a: readonly AdminPageId[],
+  b: readonly AdminPageId[]
+): boolean {
+  if (a.length !== b.length) return false;
+  const setA = new Set(a);
+  return b.every((id) => setA.has(id));
+}
 
-  // Modale ajout utilisateur
-  const [isModalOpen, setIsModalOpen] = useState(false);
+export function AdminProfilePanel() {
+  const [currentUser, setCurrentUser] = useState<AdminUserRecord>(
+    DEFAULT_ADMIN_USERS[0]
+  );
+  const [profilePassword, setProfilePassword] = useState("");
+  const [showProfilePassword, setShowProfilePassword] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const loaded = loadInitialUsers();
+      setCurrentUser(loaded[0] ?? DEFAULT_ADMIN_USERS[0]);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!feedback) return;
+    const t = setTimeout(() => setFeedback(null), 4500);
+    return () => clearTimeout(t);
+  }, [feedback]);
+
+  const handleSaveProfilePassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (profilePassword.trim().length < 8) {
+      setFeedback("Votre nouveau mot de passe doit contenir au moins 8 caractères.");
+      return;
+    }
+    setProfilePassword("");
+    setShowProfilePassword(false);
+    setFeedback(
+      "Mot de passe personnel prêt à être mis à jour (actif dès le branchement Supabase Auth)."
+    );
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-4xl flex-1 space-y-4">
+      <section className="border border-cg-shellstone bg-cg-white">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-cg-shellstone bg-cg-swan/50 px-5 py-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center bg-cg-royale text-cg-quicksand">
+              <UserCircle2 className="h-5 w-5" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-cg-black">
+                  {currentUser.name}
+                </h2>
+                {currentUser.role === "super_admin" && (
+                  <span className="inline-flex items-center gap-1 bg-cg-royale px-2 py-0.5 text-[9px] font-semibold tracking-[0.12em] text-cg-quicksand uppercase">
+                    <Shield className="h-3 w-3" />
+                    Super Admin
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-cg-muted">{currentUser.email}</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              setFeedback(
+                `E-mail de réinitialisation prêt à être envoyé à ${currentUser.email} (actif dès le branchement Supabase Auth).`
+              )
+            }
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 border border-cg-shellstone bg-cg-white px-3 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white"
+          >
+            <Mail className="h-3 w-3" />
+            Recevoir un lien par e-mail
+          </button>
+        </div>
+
+        <div className="space-y-4 p-5 sm:p-6">
+          {feedback && (
+            <div className="flex items-center justify-between gap-2 border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-900">
+              <span>{feedback}</span>
+              <button
+                type="button"
+                onClick={() => setFeedback(null)}
+                className="cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          <form
+            onSubmit={handleSaveProfilePassword}
+            className="flex flex-col gap-3 sm:flex-row sm:items-end"
+          >
+            <div className="flex-1 sm:max-w-md">
+              <label
+                htmlFor="profile-new-password"
+                className="block text-[10px] font-semibold tracking-[0.14em] text-cg-ink uppercase"
+              >
+                Modifier mon mot de passe
+              </label>
+              <div className="mt-1.5 flex items-center border border-cg-shellstone bg-cg-swan/40 focus-within:border-cg-royale focus-within:bg-cg-white">
+                <input
+                  id="profile-new-password"
+                  type={showProfilePassword ? "text" : "password"}
+                  value={profilePassword}
+                  onChange={(e) => setProfilePassword(e.target.value)}
+                  placeholder="Minimum 8 caractères"
+                  className="h-10 flex-1 bg-transparent px-3 text-sm focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowProfilePassword((prev) => !prev)}
+                  aria-label={
+                    showProfilePassword
+                      ? "Masquer le mot de passe"
+                      : "Afficher le mot de passe"
+                  }
+                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center text-cg-muted hover:text-cg-royale"
+                >
+                  {showProfilePassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={profilePassword.trim().length === 0}
+              className={`inline-flex h-10 items-center gap-1.5 px-5 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
+                profilePassword.trim().length > 0
+                  ? "cursor-pointer bg-cg-royale text-cg-white hover:bg-cg-sapphire"
+                  : "cursor-not-allowed border border-cg-shellstone bg-cg-swan text-cg-muted"
+              }`}
+            >
+              <Check className="h-3.5 w-3.5" />
+              Mettre à jour
+            </button>
+          </form>
+
+          <p className="border-l-2 border-cg-quicksand bg-cg-swan/40 px-3 py-2 text-[11px] text-cg-muted">
+            Vos informations personnelles et votre mot de passe sont gérés ici.
+            Pour gérer les comptes délégués, utilisez l&apos;onglet{" "}
+            <strong className="text-cg-black">Utilisateurs &amp; Droits</strong>.
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function AdminUsersManager() {
+  const [users, setUsers] = useState<AdminUserRecord[]>([...DEFAULT_ADMIN_USERS]);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+
+  // En aperçu local, l'utilisateur connecté est le propriétaire (super_admin).
+  // Une fois Supabase branché, cet ID viendra directement de `session.user.id`.
+  const currentUser = users[0] ?? DEFAULT_ADMIN_USERS[0];
+  const currentUserId = currentUser.id;
+
+  // État brouillon de la fiche utilisateur ouverte
+  const [draftPermissions, setDraftPermissions] = useState<AdminPageId[]>([]);
+  const [draftPassword, setDraftPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Modales
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [modalError, setModalError] = useState<string | null>(null);
@@ -62,16 +232,14 @@ export function AdminUsersManager() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      const loaded = loadInitialUsers();
-      setUsers(loaded);
-      setSelectedUserId(loaded[0]?.id ?? DEFAULT_ADMIN_USERS[0].id);
+      setUsers(loadInitialUsers());
     }, 0);
     return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
     if (!feedback) return;
-    const t = setTimeout(() => setFeedback(null), 4000);
+    const t = setTimeout(() => setFeedback(null), 4500);
     return () => clearTimeout(t);
   }, [feedback]);
 
@@ -82,22 +250,96 @@ export function AdminUsersManager() {
   }, [modalError]);
 
   useEffect(() => {
-    if (!isModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setIsModalOpen(false);
-        setModalError(null);
+        if (isLeaveModalOpen) setIsLeaveModalOpen(false);
+        else if (isAddModalOpen) {
+          setIsAddModalOpen(false);
+          setModalError(null);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isModalOpen]);
+  }, [isAddModalOpen, isLeaveModalOpen]);
 
   const persistUsers = (next: AdminUserRecord[]) => {
     setUsers(next);
     if (typeof window !== "undefined") {
       window.localStorage.setItem(ADMIN_USERS_STORAGE_KEY, JSON.stringify(next));
     }
+  };
+
+  const editingUser = editingUserId
+    ? users.find((u) => u.id === editingUserId) ?? null
+    : null;
+
+  const isDirty = Boolean(
+    editingUser &&
+      ((editingUser.role !== "super_admin" &&
+        !samePermissions(draftPermissions, editingUser.permissions)) ||
+        draftPassword.trim().length > 0)
+  );
+
+  const openUserDetail = (user: AdminUserRecord) => {
+    setEditingUserId(user.id);
+    setDraftPermissions([...user.permissions]);
+    setDraftPassword("");
+    setShowPassword(false);
+  };
+
+  const closeUserDetail = () => {
+    setEditingUserId(null);
+    setDraftPermissions([]);
+    setDraftPassword("");
+    setShowPassword(false);
+    setIsLeaveModalOpen(false);
+  };
+
+  const handleBackClick = () => {
+    if (isDirty) {
+      setIsLeaveModalOpen(true);
+      return;
+    }
+    closeUserDetail();
+  };
+
+  const handleSaveDetail = (goBackAfter = false) => {
+    if (!editingUser) return;
+    if (draftPassword.trim().length > 0 && draftPassword.trim().length < 8) {
+      setFeedback("Le mot de passe doit contenir au moins 8 caractères.");
+      return;
+    }
+
+    if (editingUser.role !== "super_admin") {
+      const next = users.map((u) =>
+        u.id === editingUser.id
+          ? { ...u, permissions: [...draftPermissions] }
+          : u
+      );
+      persistUsers(next);
+    }
+
+    const updatedPassword = draftPassword.trim().length > 0;
+    setDraftPassword("");
+    setShowPassword(false);
+    setFeedback(
+      updatedPassword
+        ? `Modifications enregistrées pour ${editingUser.name} (le mot de passe sera appliqué via Supabase Auth).`
+        : `Accès enregistrés pour ${editingUser.name}.`
+    );
+
+    if (goBackAfter) {
+      closeUserDetail();
+    }
+  };
+
+  const handleToggleDraftPermission = (pageId: AdminPageId) => {
+    setDraftPermissions((prev) =>
+      prev.includes(pageId)
+        ? prev.filter((id) => id !== pageId)
+        : [...prev, pageId]
+    );
   };
 
   const handleCreateUser = (e: React.FormEvent) => {
@@ -120,13 +362,12 @@ export function AdminUsersManager() {
     });
     const next = [...users, created];
     persistUsers(next);
-    setSelectedUserId(created.id);
     setNewName("");
     setNewEmail("");
     setModalError(null);
-    setIsModalOpen(false);
+    setIsAddModalOpen(false);
     setFeedback(
-      `${created.name} créé avec 0 accès par défaut. Configurez ses pages dans « Accès aux pages ».`
+      `${created.name} créé avec 0 accès par défaut (en prod, un e-mail d'invitation Supabase lui permettra de choisir son mot de passe).`
     );
   };
 
@@ -144,318 +385,305 @@ export function AdminUsersManager() {
     if (!target || target.role === "super_admin") return;
     const next = users.filter((u) => u.id !== userId);
     persistUsers(next);
-    if (selectedUserId === userId) {
-      setSelectedUserId(next[0]?.id ?? "");
-    }
     setFeedback(`Utilisateur « ${target.name} » supprimé.`);
   };
 
-  const handleTogglePermission = (userId: string, pageId: AdminPageId) => {
-    const next = users.map((u) =>
-      u.id === userId ? toggleUserPermission(u, pageId) : u
+  const handleSendPasswordReset = () => {
+    if (!editingUser) return;
+    setFeedback(
+      `E-mail de réinitialisation prêt à être envoyé à ${editingUser.email} (actif dès le branchement Supabase Auth).`
     );
-    persistUsers(next);
   };
 
-  const handleSetPermissions = (
-    userId: string,
-    pageIds: readonly AdminPageId[]
-  ) => {
-    const next = users.map((u) =>
-      u.id === userId && u.role !== "super_admin"
-        ? { ...u, permissions: [...pageIds] }
-        : u
-    );
-    persistUsers(next);
-  };
-
-  const selectedUser =
-    users.find((u) => u.id === selectedUserId) ?? users[0] ?? null;
+  // Liste des utilisateurs gérables : exclut toujours le super_admin ET soi-même
+  const manageableUsers = users.filter(
+    (u) => u.role !== "super_admin" && u.id !== currentUserId
+  );
 
   return (
-    <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-12">
-      {/* Sous-navigation latérale (2 sous-onglets) */}
-      <aside className="flex flex-col gap-1.5 border border-cg-shellstone bg-cg-white p-3 lg:col-span-3">
-        <p className="px-2.5 pb-1 text-[10px] font-semibold tracking-[0.18em] text-cg-muted uppercase">
-          Gestion d&apos;équipe
-        </p>
-
-        <button
-          type="button"
-          onClick={() => setSubTab("list")}
-          className={`flex cursor-pointer items-center gap-2.5 px-3 py-2.5 text-left text-xs font-semibold uppercase transition-colors ${
-            subTab === "list"
-              ? "border-l-2 border-cg-quicksand bg-cg-royale text-cg-white"
-              : "text-cg-ink hover:bg-cg-swan hover:text-cg-royale"
-          }`}
-        >
-          <Users className="h-4 w-4 shrink-0" />
-          Utilisateurs ({users.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSubTab("access")}
-          className={`flex cursor-pointer items-center gap-2.5 px-3 py-2.5 text-left text-xs font-semibold uppercase transition-colors ${
-            subTab === "access"
-              ? "border-l-2 border-cg-quicksand bg-cg-royale text-cg-white"
-              : "text-cg-ink hover:bg-cg-swan hover:text-cg-royale"
-          }`}
-        >
-          <KeyRound className="h-4 w-4 shrink-0" />
-          Accès aux pages
-        </button>
-
-        <div className="mt-auto border-t border-cg-shellstone/70 pt-3 text-[11px] leading-relaxed text-cg-muted">
-          Tout nouvel utilisateur démarre avec{" "}
-          <strong className="text-cg-black">zéro accès</strong>. Affectez
-          uniquement les pages nécessaires.
+    <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col border border-cg-shellstone bg-cg-white p-4">
+      {feedback && (
+        <div className="mb-3 flex shrink-0 items-center justify-between gap-2 border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900">
+          <span>{feedback}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
-      </aside>
+      )}
 
-      {/* Contenu principal */}
-      <div className="flex min-h-0 flex-col border border-cg-shellstone bg-cg-white p-5 lg:col-span-9">
-        {feedback && (
-          <div className="mb-4 flex items-center justify-between border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-900">
-            <span>{feedback}</span>
-            <button type="button" onClick={() => setFeedback(null)}>
-              <X className="h-3.5 w-3.5" />
+      {/* ===== VUE 1 : LISTE DES AUTRES ADMINISTRATEURS ===== */}
+      {!editingUser && (
+        <div className="flex min-h-0 flex-1 flex-col space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cg-shellstone/70 pb-3">
+            <div>
+              <h2 className="text-sm font-semibold text-cg-black">
+                Autres administrateurs ({manageableUsers.length})
+              </h2>
+              <p className="text-xs text-cg-muted">
+                Tout nouvel utilisateur démarre avec{" "}
+                <strong className="text-cg-black">0 accès</strong> et recevra
+                un e-mail pour définir son mot de passe.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setModalError(null);
+                setIsAddModalOpen(true);
+              }}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 bg-cg-royale px-4 text-[11px] font-semibold tracking-[0.12em] text-cg-white uppercase transition-colors hover:bg-cg-sapphire"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              Ajouter
             </button>
           </div>
-        )}
 
-        {/* ===== SOUS-ONGLET 1 : LISTE & AJOUT ===== */}
-        {subTab === "list" && (
-          <div className="flex min-h-0 flex-1 flex-col space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cg-shellstone/70 pb-3">
-              <div>
-                <h2 className="text-sm font-semibold text-cg-black">
-                  Utilisateurs administrateurs
-                </h2>
-                <p className="text-xs text-cg-muted">
-                  1 instance Supabase dédiée par client : le Super Admin garde
-                  le contrôle total.
-                </p>
+          <div className="min-h-0 flex-1 divide-y divide-cg-shellstone overflow-y-auto border border-cg-shellstone">
+            {manageableUsers.length === 0 ? (
+              <div className="flex h-full min-h-[140px] flex-col items-center justify-center p-8 text-center text-xs text-cg-muted">
+                Aucun autre administrateur configuré pour le moment.
               </div>
+            ) : (
+              manageableUsers.map((user) => (
+                <div
+                  key={user.id}
+                  className="flex flex-col justify-between gap-3 bg-cg-white p-3.5 sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-semibold text-cg-black">
+                        {user.name}
+                      </p>
+                      <span className="bg-cg-swan px-2 py-0.5 text-[9px] font-semibold tracking-[0.1em] text-cg-ink uppercase tabular-nums">
+                        {user.permissions.length} page
+                        {user.permissions.length > 1 ? "s" : ""} autorisée
+                        {user.permissions.length > 1 ? "s" : ""}
+                      </span>
+                      {!user.isActive && (
+                        <span className="bg-red-50 px-2 py-0.5 text-[9px] font-semibold text-red-700 uppercase">
+                          Désactivé
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-cg-muted">
+                      {user.email}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openUserDetail(user)}
+                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 border border-cg-shellstone bg-cg-white px-3 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white"
+                    >
+                      <KeyRound className="h-3 w-3" />
+                      Accès
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive(user.id)}
+                      className="h-8 cursor-pointer border border-cg-shellstone px-2.5 text-[10px] font-semibold text-cg-ink uppercase transition-colors hover:border-cg-black"
+                    >
+                      {user.isActive ? "Désactiver" : "Activer"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteUser(user.id)}
+                      title="Supprimer"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-red-200 text-red-700 transition-colors hover:border-red-700 hover:bg-red-700 hover:text-cg-white"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ===== VUE 2 : ÉDITION COMPACTE (SANS SCROLL DESKTOP) ===== */}
+      {editingUser && (
+        <div className="flex min-h-0 flex-1 flex-col gap-3">
+          {/* En-tête fiche */}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-cg-shellstone/70 pb-2.5">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => {
-                  setModalError(null);
-                  setIsModalOpen(true);
-                }}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 bg-cg-royale px-4 text-[11px] font-semibold tracking-[0.12em] text-cg-white uppercase transition-colors hover:bg-cg-sapphire"
+                onClick={handleBackClick}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-ink uppercase transition-colors hover:border-cg-black"
               >
-                <UserPlus className="h-3.5 w-3.5" />
-                Ajouter
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Retour
               </button>
+              <div className="min-w-0 leading-tight">
+                <h2 className="truncate text-sm font-semibold text-cg-black">
+                  {editingUser.name}
+                </h2>
+                <p className="truncate text-[11px] text-cg-muted">
+                  {editingUser.email}
+                </p>
+              </div>
             </div>
 
-            <div className="min-h-0 flex-1 divide-y divide-cg-shellstone overflow-y-auto border border-cg-shellstone">
-              {users.map((user) => {
-                const isOwner = user.role === "super_admin";
+            <button
+              type="button"
+              disabled={!isDirty}
+              onClick={() => handleSaveDetail(false)}
+              className={`inline-flex h-8 items-center gap-1.5 px-4 text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors ${
+                isDirty
+                  ? "cursor-pointer bg-cg-royale text-cg-white hover:bg-cg-sapphire"
+                  : "cursor-not-allowed border border-cg-shellstone bg-cg-swan text-cg-muted"
+              }`}
+            >
+              <Check className="h-3.5 w-3.5" />
+              Sauvegarder
+            </button>
+          </div>
+
+          {/* Barre compacte Mot de passe (1 ligne sur desktop) */}
+          <section className="flex shrink-0 flex-col gap-2 border border-cg-shellstone bg-cg-swan/35 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-1 flex-wrap items-center gap-2.5">
+              <label
+                htmlFor="user-new-password"
+                className="text-[10px] font-semibold tracking-[0.14em] text-cg-royale uppercase"
+              >
+                Mot de passe
+              </label>
+              <div className="flex w-full items-center border border-cg-shellstone bg-cg-white focus-within:border-cg-royale sm:w-64">
+                <input
+                  id="user-new-password"
+                  type={showPassword ? "text" : "password"}
+                  value={draftPassword}
+                  onChange={(e) => setDraftPassword(e.target.value)}
+                  placeholder="Nouveau (min. 8 car.)"
+                  className="h-8 flex-1 bg-transparent px-2.5 text-xs focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={
+                    showPassword
+                      ? "Masquer le mot de passe"
+                      : "Afficher le mot de passe"
+                  }
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center text-cg-muted hover:text-cg-royale"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSendPasswordReset}
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white"
+            >
+              <Mail className="h-3 w-3" />
+              Envoyer lien par e-mail
+            </button>
+          </section>
+
+          {/* Matrice compacte des accès (4 colonnes sur desktop = zéro scroll) */}
+          <section className="flex min-h-0 flex-1 flex-col gap-2">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+              <p className="text-[10px] font-semibold tracking-[0.16em] text-cg-royale uppercase">
+                Accès aux pages ({draftPermissions.length} sélectionnée
+                {draftPermissions.length > 1 ? "s" : ""})
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraftPermissions(
+                      getGroupPageIds("Portfolio").filter(
+                        (id) => id !== "configuration"
+                      )
+                    )
+                  }
+                  className="h-7 cursor-pointer border border-cg-shellstone px-2 text-[10px] font-semibold text-cg-ink uppercase hover:border-cg-royale"
+                >
+                  Portfolio seul
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraftPermissions(getGroupPageIds("Activité"))
+                  }
+                  className="h-7 cursor-pointer border border-cg-shellstone px-2 text-[10px] font-semibold text-cg-ink uppercase hover:border-cg-royale"
+                >
+                  Activité seule
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDraftPermissions([])}
+                  className="h-7 cursor-pointer border border-red-200 px-2 text-[10px] font-semibold text-red-700 uppercase hover:bg-red-50"
+                >
+                  Tout retirer
+                </button>
+              </div>
+            </div>
+
+            <div className="grid min-h-0 flex-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {GROUPS.map((group) => {
+                const pages = ADMIN_PAGES.filter((p) => p.group === group);
                 return (
                   <div
-                    key={user.id}
-                    className="flex flex-col justify-between gap-3 bg-cg-white p-4 sm:flex-row sm:items-center"
+                    key={group}
+                    className="flex flex-col border border-cg-shellstone bg-cg-swan/30 p-2.5"
                   >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-semibold text-cg-black">
-                          {user.name}
-                        </p>
-                        {isOwner ? (
-                          <span className="inline-flex items-center gap-1 bg-cg-royale px-2 py-0.5 text-[9px] font-semibold tracking-[0.12em] text-cg-quicksand uppercase">
-                            <Shield className="h-3 w-3" />
-                            Super Admin
-                          </span>
-                        ) : (
-                          <span className="bg-cg-swan px-2 py-0.5 text-[9px] font-semibold tracking-[0.1em] text-cg-ink uppercase tabular-nums">
-                            {user.permissions.length} page
-                            {user.permissions.length > 1 ? "s" : ""} autorisée
-                            {user.permissions.length > 1 ? "s" : ""}
-                          </span>
-                        )}
-                        {!user.isActive && (
-                          <span className="bg-red-50 px-2 py-0.5 text-[9px] font-semibold text-red-700 uppercase">
-                            Désactivé
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 truncate text-xs text-cg-muted">
-                        {user.email}
-                      </p>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedUserId(user.id);
-                          setSubTab("access");
-                        }}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 border border-cg-shellstone bg-cg-white px-3 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white"
-                      >
-                        <KeyRound className="h-3 w-3" />
-                        Accès
-                      </button>
-
-                      {!isOwner && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleActive(user.id)}
-                            className="h-8 cursor-pointer border border-cg-shellstone px-2.5 text-[10px] font-semibold text-cg-ink uppercase transition-colors hover:border-cg-black"
+                    <p className="mb-2 text-[10px] font-semibold tracking-[0.16em] text-cg-royale uppercase">
+                      {group}
+                    </p>
+                    <div className="space-y-1.5">
+                      {pages.map((page) => {
+                        const checked = draftPermissions.includes(page.id);
+                        return (
+                          <label
+                            key={page.id}
+                            className={`flex cursor-pointer items-center justify-between border px-2.5 py-1.5 text-[11px] transition-colors ${
+                              checked
+                                ? "border-cg-royale bg-cg-royale text-cg-white"
+                                : "border-cg-shellstone bg-cg-white text-cg-ink hover:border-cg-royale"
+                            }`}
                           >
-                            {user.isActive ? "Désactiver" : "Activer"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteUser(user.id)}
-                            title="Supprimer"
-                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-red-200 text-red-700 transition-colors hover:border-red-700 hover:bg-red-700 hover:text-cg-white"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </>
-                      )}
+                            <span className="truncate font-medium">
+                              {page.label}
+                            </span>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                handleToggleDraftPermission(page.id)
+                              }
+                              className="ml-2 h-3.5 w-3.5 shrink-0 accent-cg-quicksand"
+                            />
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
                 );
               })}
             </div>
-          </div>
-        )}
-
-        {/* ===== SOUS-ONGLET 2 : AFFECTATION AUX PAGES ===== */}
-        {subTab === "access" && selectedUser && (
-          <div className="flex min-h-0 flex-1 flex-col space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cg-shellstone/70 pb-3">
-              <div className="flex flex-wrap items-center gap-2">
-                {users.map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => setSelectedUserId(u.id)}
-                    className={`h-8 cursor-pointer border px-3 text-xs font-semibold transition-colors ${
-                      selectedUser.id === u.id
-                        ? "border-cg-royale bg-cg-royale text-cg-white"
-                        : "border-cg-shellstone bg-cg-swan/40 text-cg-ink hover:border-cg-royale"
-                    }`}
-                  >
-                    {u.name}
-                  </button>
-                ))}
-              </div>
-
-              {selectedUser.role !== "super_admin" && (
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleSetPermissions(
-                        selectedUser.id,
-                        getGroupPageIds("Portfolio").filter(
-                          (id) => id !== "configuration"
-                        )
-                      )
-                    }
-                    className="h-7 cursor-pointer border border-cg-shellstone px-2 text-[10px] font-semibold text-cg-ink uppercase hover:border-cg-royale"
-                  >
-                    Portfolio seul
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleSetPermissions(
-                        selectedUser.id,
-                        getGroupPageIds("Activité")
-                      )
-                    }
-                    className="h-7 cursor-pointer border border-cg-shellstone px-2 text-[10px] font-semibold text-cg-ink uppercase hover:border-cg-royale"
-                  >
-                    Activité seule
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSetPermissions(selectedUser.id, [])}
-                    className="h-7 cursor-pointer border border-red-200 px-2 text-[10px] font-semibold text-red-700 uppercase hover:bg-red-50"
-                  >
-                    Tout retirer
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {selectedUser.role === "super_admin" ? (
-              <div className="flex flex-1 flex-col items-center justify-center border border-dashed border-cg-shellstone bg-cg-swan/30 p-8 text-center">
-                <Lock className="h-7 w-7 text-cg-royale" />
-                <p className="mt-2.5 text-sm font-semibold text-cg-black">
-                  Accès complet verrouillé (Super Admin)
-                </p>
-                <p className="mt-1 max-w-md text-xs text-cg-muted">
-                  Le propriétaire du site dispose automatiquement de tous les
-                  droits (y compris <strong>Logs</strong> et{" "}
-                  <strong>Réglages</strong>). Créez un utilisateur dans l&apos;onglet
-                  « Utilisateurs » pour lui affecter des pages précises.
-                </p>
-              </div>
-            ) : (
-              <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto sm:grid-cols-2">
-                {GROUPS.map((group) => {
-                  const pages = ADMIN_PAGES.filter((p) => p.group === group);
-                  return (
-                    <div
-                      key={group}
-                      className="border border-cg-shellstone bg-cg-swan/30 p-3.5"
-                    >
-                      <p className="mb-2.5 text-[10px] font-semibold tracking-[0.18em] text-cg-royale uppercase">
-                        {group}
-                      </p>
-                      <div className="space-y-1.5">
-                        {pages.map((page) => {
-                          const checked = selectedUser.permissions.includes(
-                            page.id
-                          );
-                          return (
-                            <label
-                              key={page.id}
-                              className={`flex cursor-pointer items-center justify-between border px-3 py-2 text-xs transition-colors ${
-                                checked
-                                  ? "border-cg-royale bg-cg-royale text-cg-white"
-                                  : "border-cg-shellstone bg-cg-white text-cg-ink hover:border-cg-royale"
-                              }`}
-                            >
-                              <span className="font-medium">{page.label}</span>
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() =>
-                                  handleTogglePermission(
-                                    selectedUser.id,
-                                    page.id
-                                  )
-                                }
-                                className="h-3.5 w-3.5 accent-cg-quicksand"
-                              />
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+          </section>
+        </div>
+      )}
 
       {/* Modale d'ajout utilisateur */}
-      {isModalOpen && (
+      {isAddModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-cg-black/60 p-4 backdrop-blur-[1px]"
           onClick={() => {
-            setIsModalOpen(false);
+            setIsAddModalOpen(false);
             setModalError(null);
           }}
           role="dialog"
@@ -472,7 +700,7 @@ export function AdminUsersManager() {
               <button
                 type="button"
                 onClick={() => {
-                  setIsModalOpen(false);
+                  setIsAddModalOpen(false);
                   setModalError(null);
                 }}
                 aria-label="Fermer"
@@ -533,16 +761,16 @@ export function AdminUsersManager() {
 
               <p className="border-l-2 border-cg-quicksand bg-cg-swan/50 px-3 py-2 text-[11px] text-cg-muted">
                 Par défaut, ce compte est créé avec{" "}
-                <strong className="text-cg-black">aucun accès</strong>. Vous
-                pourrez ensuite cocher ses pages dans{" "}
-                <strong>Accès aux pages</strong>.
+                <strong className="text-cg-black">aucun accès</strong>. Avec
+                Supabase Auth, un e-mail d&apos;invitation lui sera envoyé pour
+                définir son mot de passe.
               </p>
 
               <div className="flex justify-end gap-2 border-t border-cg-shellstone pt-4">
                 <button
                   type="button"
                   onClick={() => {
-                    setIsModalOpen(false);
+                    setIsAddModalOpen(false);
                     setModalError(null);
                   }}
                   className="h-9 cursor-pointer border border-cg-shellstone px-4 text-xs font-semibold text-cg-ink uppercase hover:border-cg-black"
@@ -558,6 +786,68 @@ export function AdminUsersManager() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modale de confirmation si retour avec modifications non sauvegardées */}
+      {isLeaveModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-cg-black/60 p-4 backdrop-blur-[1px]"
+          onClick={() => setIsLeaveModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="leave-modal-title"
+        >
+          <div
+            className="w-full max-w-md border border-cg-shellstone bg-cg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-cg-shellstone bg-cg-royale px-5 py-3.5 text-cg-white">
+              <h3
+                id="leave-modal-title"
+                className="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase"
+              >
+                <AlertTriangle className="h-4 w-4 text-cg-quicksand" />
+                Modifications non enregistrées
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsLeaveModalOpen(false)}
+                aria-label="Rester sur la fiche"
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center text-cg-white/80 hover:text-cg-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <p className="text-sm leading-relaxed text-cg-ink">
+                Êtes-vous sûr de vouloir partir ? Sauvegardez vos modifications
+                avant de les perdre.
+              </p>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cg-shellstone pt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsLeaveModalOpen(false);
+                    handleSaveDetail(true);
+                  }}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 border border-cg-royale bg-cg-white px-4 text-xs font-semibold text-cg-royale uppercase transition-colors hover:bg-cg-swan"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Sauvegarder et quitter
+                </button>
+                <button
+                  type="button"
+                  onClick={closeUserDetail}
+                  className="h-9 cursor-pointer bg-cg-royale px-4 text-xs font-bold tracking-[0.1em] text-cg-white uppercase transition-colors hover:bg-red-700"
+                >
+                  Partir sans sauvegarder
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
