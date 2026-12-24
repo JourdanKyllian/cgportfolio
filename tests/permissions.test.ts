@@ -47,6 +47,7 @@ describe("permissions", () => {
       email: "camille@exemple.fr",
       role: "member",
       isActive: true,
+      hasPassword: false,
       permissions: [],
       createdAt: "2026-12-24T12:00:00.000Z",
     });

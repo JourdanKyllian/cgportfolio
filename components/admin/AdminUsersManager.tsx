@@ -333,6 +333,8 @@ export function AdminUsersManager() {
   // Modales
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
+  const [pendingDeleteUser, setPendingDeleteUser] =
+    useState<AdminUserRecord | null>(null);
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [modalError, setModalError] = useState<string | null>(null);
@@ -360,7 +362,8 @@ export function AdminUsersManager() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (isLeaveModalOpen) setIsLeaveModalOpen(false);
+        if (pendingDeleteUser) setPendingDeleteUser(null);
+        else if (isLeaveModalOpen) setIsLeaveModalOpen(false);
         else if (isAddModalOpen) {
           setIsAddModalOpen(false);
           setModalError(null);
@@ -369,7 +372,7 @@ export function AdminUsersManager() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isAddModalOpen, isLeaveModalOpen]);
+  }, [isAddModalOpen, isLeaveModalOpen, pendingDeleteUser]);
 
   const persistUsers = (next: AdminUserRecord[]) => {
     setUsers(next);
@@ -386,7 +389,7 @@ export function AdminUsersManager() {
     editingUser &&
       ((editingUser.role !== "super_admin" &&
         !samePermissions(draftPermissions, editingUser.permissions)) ||
-        draftPassword.trim().length > 0)
+        (!editingUser.hasPassword && draftPassword.trim().length > 0))
   );
 
   const openUserDetail = (user: AdminUserRecord) => {
@@ -414,7 +417,9 @@ export function AdminUsersManager() {
 
   const handleSaveDetail = (goBackAfter = false) => {
     if (!editingUser) return;
-    if (draftPassword.trim().length > 0 && draftPassword.trim().length < 8) {
+    const setInitialPassword =
+      !editingUser.hasPassword && draftPassword.trim().length > 0;
+    if (setInitialPassword && draftPassword.trim().length < 8) {
       setFeedback("Le mot de passe doit contenir au moins 8 caractères.");
       return;
     }
@@ -422,18 +427,21 @@ export function AdminUsersManager() {
     if (editingUser.role !== "super_admin") {
       const next = users.map((u) =>
         u.id === editingUser.id
-          ? { ...u, permissions: [...draftPermissions] }
+          ? {
+              ...u,
+              permissions: [...draftPermissions],
+              hasPassword: u.hasPassword || setInitialPassword,
+            }
           : u
       );
       persistUsers(next);
     }
 
-    const updatedPassword = draftPassword.trim().length > 0;
     setDraftPassword("");
     setShowPassword(false);
     setFeedback(
-      updatedPassword
-        ? `Modifications enregistrées pour ${editingUser.name} (le mot de passe sera appliqué via Supabase Auth).`
+      setInitialPassword
+        ? `Accès et mot de passe initial enregistrés pour ${editingUser.name} (appliqué via Supabase Auth en prod).`
         : `Accès enregistrés pour ${editingUser.name}.`
     );
 
@@ -493,6 +501,10 @@ export function AdminUsersManager() {
     if (!target || target.role === "super_admin") return;
     const next = users.filter((u) => u.id !== userId);
     persistUsers(next);
+    setPendingDeleteUser(null);
+    if (editingUserId === userId) {
+      closeUserDetail();
+    }
     setFeedback(`Utilisateur « ${target.name} » supprimé.`);
   };
 
@@ -600,7 +612,7 @@ export function AdminUsersManager() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDeleteUser(user.id)}
+                      onClick={() => setPendingDeleteUser(user)}
                       title="Supprimer"
                       className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-red-200 text-red-700 transition-colors hover:border-red-700 hover:bg-red-700 hover:text-cg-white"
                     >
@@ -629,75 +641,125 @@ export function AdminUsersManager() {
                 Retour
               </button>
               <div className="min-w-0 leading-tight">
-                <h2 className="truncate text-sm font-semibold text-cg-black">
-                  {editingUser.name}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="truncate text-sm font-semibold text-cg-black">
+                    {editingUser.name}
+                  </h2>
+                  {!editingUser.isActive && (
+                    <span className="bg-red-50 px-2 py-0.5 text-[9px] font-semibold text-red-700 uppercase">
+                      Désactivé
+                    </span>
+                  )}
+                </div>
                 <p className="truncate text-[11px] text-cg-muted">
                   {editingUser.email}
                 </p>
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={!isDirty}
-              onClick={() => handleSaveDetail(false)}
-              className={`inline-flex h-8 items-center gap-1.5 px-4 text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors ${
-                isDirty
-                  ? "cursor-pointer bg-cg-royale text-cg-white hover:bg-cg-sapphire"
-                  : "cursor-not-allowed border border-cg-shellstone bg-cg-swan text-cg-muted"
-              }`}
-            >
-              <Check className="h-3.5 w-3.5" />
-              Sauvegarder
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleToggleActive(editingUser.id)}
+                className="h-8 cursor-pointer border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-ink uppercase transition-colors hover:border-cg-black"
+              >
+                {editingUser.isActive ? "Désactiver" : "Activer"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingDeleteUser(editingUser)}
+                title="Supprimer cet utilisateur"
+                className="inline-flex h-8 cursor-pointer items-center gap-1 border border-red-200 bg-cg-white px-2.5 text-[10px] font-semibold text-red-700 uppercase transition-colors hover:border-red-700 hover:bg-red-700 hover:text-cg-white"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Supprimer
+              </button>
+              <button
+                type="button"
+                disabled={!isDirty}
+                onClick={() => handleSaveDetail(false)}
+                className={`inline-flex h-8 items-center gap-1.5 px-4 text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors ${
+                  isDirty
+                    ? "cursor-pointer bg-cg-royale text-cg-white hover:bg-cg-sapphire"
+                    : "cursor-not-allowed border border-cg-shellstone bg-cg-swan text-cg-muted"
+                }`}
+              >
+                <Check className="h-3.5 w-3.5" />
+                Sauvegarder
+              </button>
+            </div>
           </div>
 
           {/* Barre compacte Mot de passe (1 ligne sur desktop) */}
           <section className="flex shrink-0 flex-col gap-2 border border-cg-shellstone bg-cg-swan/35 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-1 flex-wrap items-center gap-2.5">
-              <label
-                htmlFor="user-new-password"
-                className="text-[10px] font-semibold tracking-[0.14em] text-cg-royale uppercase"
-              >
-                Mot de passe
-              </label>
-              <div className="flex w-full items-center border border-cg-shellstone bg-cg-white focus-within:border-cg-royale sm:w-64">
-                <input
-                  id="user-new-password"
-                  type={showPassword ? "text" : "password"}
-                  value={draftPassword}
-                  onChange={(e) => setDraftPassword(e.target.value)}
-                  placeholder="Nouveau (min. 8 car.)"
-                  className="h-8 flex-1 bg-transparent px-2.5 text-xs focus:outline-none"
-                />
+            {editingUser.hasPassword ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-[10px] font-semibold tracking-[0.14em] text-cg-royale uppercase">
+                    Mot de passe
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800">
+                    <Check className="h-3.5 w-3.5" />
+                    Déjà défini — modification par e-mail uniquement
+                  </span>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={
-                    showPassword
-                      ? "Masquer le mot de passe"
-                      : "Afficher le mot de passe"
-                  }
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center text-cg-muted hover:text-cg-royale"
+                  onClick={handleSendPasswordReset}
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white"
                 >
-                  {showPassword ? (
-                    <EyeOff className="h-3.5 w-3.5" />
-                  ) : (
-                    <Eye className="h-3.5 w-3.5" />
-                  )}
+                  <Mail className="h-3 w-3" />
+                  Envoyer lien par e-mail
                 </button>
-              </div>
-            </div>
+              </>
+            ) : (
+              <>
+                <div className="flex flex-1 flex-wrap items-center gap-2.5">
+                  <label
+                    htmlFor="user-new-password"
+                    className="text-[10px] font-semibold tracking-[0.14em] text-cg-royale uppercase"
+                  >
+                    Mot de passe initial
+                  </label>
+                  <div className="flex w-full items-center border border-cg-shellstone bg-cg-white focus-within:border-cg-royale sm:w-64">
+                    <input
+                      id="user-new-password"
+                      type={showPassword ? "text" : "password"}
+                      value={draftPassword}
+                      onChange={(e) => setDraftPassword(e.target.value)}
+                      placeholder="Définir (min. 8 car.)"
+                      className="h-8 flex-1 bg-transparent px-2.5 text-xs focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={
+                        showPassword
+                          ? "Masquer le mot de passe"
+                          : "Afficher le mot de passe"
+                      }
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center text-cg-muted hover:text-cg-royale"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
 
-            <button
-              type="button"
-              onClick={handleSendPasswordReset}
-              className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white"
-            >
-              <Mail className="h-3 w-3" />
-              Envoyer lien par e-mail
-            </button>
+                <button
+                  type="button"
+                  onClick={handleSendPasswordReset}
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white"
+                >
+                  <Mail className="h-3 w-3" />
+                  Renvoyer l&apos;invitation
+                </button>
+              </>
+            )}
           </section>
 
           {/* Matrice compacte des accès (4 colonnes sur desktop = zéro scroll) */}
@@ -894,6 +956,72 @@ export function AdminUsersManager() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modale de confirmation de suppression utilisateur */}
+      {pendingDeleteUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-cg-black/60 p-4 backdrop-blur-[2px]"
+          onClick={() => setPendingDeleteUser(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-user-modal-title"
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden border border-cg-shellstone bg-cg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4">
+              <div className="flex items-start gap-3.5">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center bg-red-50 text-red-700 ring-1 ring-red-200">
+                  <Trash2 className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3
+                    id="delete-user-modal-title"
+                    className="text-base font-semibold text-cg-black"
+                  >
+                    Supprimer cet utilisateur ?
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-cg-muted">
+                    Le compte de{" "}
+                    <strong className="text-cg-ink">
+                      {pendingDeleteUser.name}
+                    </strong>{" "}
+                    ({pendingDeleteUser.email}) perdra immédiatement tous ses
+                    accès. Cette action est irréversible.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingDeleteUser(null)}
+                aria-label="Fermer"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center text-cg-muted transition-colors hover:bg-cg-swan hover:text-cg-black"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 border-t border-cg-shellstone bg-cg-swan/50 px-6 py-4 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteUser(null)}
+                className="inline-flex h-10 cursor-pointer items-center justify-center border border-cg-shellstone bg-cg-white px-4 text-xs font-semibold tracking-[0.08em] text-cg-ink uppercase transition-colors hover:border-cg-black"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteUser(pendingDeleteUser.id)}
+                className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 bg-red-700 px-4 text-xs font-bold tracking-[0.08em] text-cg-white uppercase transition-colors hover:bg-red-800"
+              >
+                <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                Supprimer définitivement
+              </button>
+            </div>
           </div>
         </div>
       )}

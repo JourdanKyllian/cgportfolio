@@ -46,6 +46,8 @@ export interface AdminUserRecord {
   readonly email: string;
   readonly role: AdminRole;
   readonly isActive: boolean;
+  /** Indique si l'utilisateur a déjà défini un mot de passe (empêche la réinitialisation directe par un tiers). */
+  readonly hasPassword?: boolean;
   /** Liste explicite des pages autorisées (vide [] par défaut pour tout nouvel utilisateur). */
   readonly permissions: readonly AdminPageId[];
   readonly createdAt: string;
@@ -58,6 +60,7 @@ export const DEFAULT_ADMIN_USERS: readonly AdminUserRecord[] = [
     email: "studio@cgaudiovisuel.fr",
     role: "super_admin",
     isActive: true,
+    hasPassword: true,
     permissions: ADMIN_PAGES.map((p) => p.id),
     createdAt: "2026-01-01T00:00:00.000Z",
   },
@@ -95,6 +98,7 @@ export function createMemberUser(params: {
     email: params.email.trim().toLowerCase(),
     role: "member",
     isActive: true,
+    hasPassword: false,
     permissions: [],
     createdAt: params.createdAt ?? new Date().toISOString(),
   };
