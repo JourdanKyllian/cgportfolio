@@ -1,0 +1,23 @@
+# Configuration Cloudflare (Pages / Workers + R2) — CG Audiovisuel
+# Préparée pour le déploiement avec @opennextjs/cloudflare (plan gratuit).
+# Documentation : https://opennext.js.org/cloudflare
+
+name = "cg-audiovisuel"
+main = ".open-next/worker.js"
+compatibility_date = "2025-05-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+# Décommenter après création du bucket R2 "cg-media" dans le dashboard Cloudflare :
+# [[r2_buckets]]
+# binding = "MEDIA_BUCKET"
+# bucket_name = "cg-media"
+
+# Variables publiques non sensibles (les secrets vont dans le Dashboard Cloudflare :
+# BREVO_API_KEY, SUPABASE_SERVICE_ROLE_KEY, TURNSTILE_SECRET_KEY, CONTACT_FORM_SECRET, R2_*)
+# [vars]
+# NEXT_PUBLIC_SITE_URL = "https://cgaudiovisuel.fr"
+# NEXT_PUBLIC_STORAGE_DRIVER = "r2"

@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-cg-white: #ffffff;
+  --color-cg-swan: #f5f3ee;
+  --color-cg-shellstone: #d8cfc8;
+  --color-cg-black: #000000;
+  --color-cg-ink: #1a1917;
+  --color-cg-muted: #59544e;
+  --color-cg-royale: #0f234d;
+  --color-cg-sapphire: #3b5284;
+  --color-cg-quicksand: #d6be8a;
+
+  --font-sans: var(--font-montserrat), "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-cg-swan);
+    color: var(--color-cg-ink);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-cg-swan);
+    color: var(--color-cg-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes subtle-ken-burns {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.06);
+  }
+}
+
+.animate-hero-drift {
+  animation: subtle-ken-burns 22s ease-out infinite alternate;
+}
+
+@keyframes page-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-page-enter {
+  animation: page-enter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-enter {
+    animation: none;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  body.printing-moodboard > *:not(#moodboard-print-portal) {
+    display: none !important;
+  }
+
+  body.printing-moodboard #moodboard-print-portal {
+    display: block !important;
+  }
+
+  body.printing-moodboard .moodboard-print-page {
+    width: 210mm;
+    height: 297mm;
+    background: #ffffff !important;
+    color: #1a1917 !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    break-after: page;
+    page-break-after: always;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.printing-moodboard .moodboard-print-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
