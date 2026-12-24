@@ -10,8 +10,10 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Users,
   X,
 } from "lucide-react";
+import { AdminUsersManager } from "@/components/admin/AdminUsersManager";
 import {
   R2_BYTES_PER_GB,
   R2_FREE_TIER_BYTES,
@@ -63,7 +65,11 @@ function parseLocaleFloat(raw: string): number {
   return Number.parseFloat(normalized);
 }
 
+type ReglagesTab = "r2" | "users";
+
 export default function AdminReglagesPage() {
+  const [activeTab, setActiveTab] = useState<ReglagesTab>("r2");
+
   // État réellement enregistré
   const [saved, setSaved] = useState<SavedQuotaState>({
     allowOverage: false,
@@ -263,16 +269,51 @@ export default function AdminReglagesPage() {
           </h1>
         </div>
 
-        {feedback && (
-          <div className="flex items-center gap-2 border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900">
-            <span>{feedback}</span>
-            <button type="button" onClick={() => setFeedback(null)}>
-              <X className="h-3.5 w-3.5" />
+        <div className="flex flex-wrap items-center gap-2">
+          <nav
+            aria-label="Sections des réglages"
+            className="flex border border-cg-shellstone bg-cg-white"
+          >
+            <button
+              type="button"
+              onClick={() => setActiveTab("r2")}
+              className={`inline-flex h-9 cursor-pointer items-center gap-2 px-4 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
+                activeTab === "r2"
+                  ? "bg-cg-royale text-cg-white"
+                  : "text-cg-ink hover:bg-cg-swan hover:text-cg-royale"
+              }`}
+            >
+              <HardDrive className="h-3.5 w-3.5" />
+              Stockage R2
             </button>
-          </div>
-        )}
+            <button
+              type="button"
+              onClick={() => setActiveTab("users")}
+              className={`inline-flex h-9 cursor-pointer items-center gap-2 border-l border-cg-shellstone px-4 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
+                activeTab === "users"
+                  ? "bg-cg-royale text-cg-white"
+                  : "text-cg-ink hover:bg-cg-swan hover:text-cg-royale"
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              Utilisateurs &amp; Droits
+            </button>
+          </nav>
+
+          {feedback && (
+            <div className="flex items-center gap-2 border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900">
+              <span>{feedback}</span>
+              <button type="button" onClick={() => setFeedback(null)}>
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
       </header>
 
+      {activeTab === "users" ? (
+        <AdminUsersManager />
+      ) : (
       <div className="mx-auto w-full max-w-4xl flex-1 space-y-4">
         <section className="overflow-hidden border border-cg-shellstone bg-cg-white">
           {/* Bandeau titre */}
@@ -585,6 +626,7 @@ export default function AdminReglagesPage() {
           </div>
         </section>
       </div>
+      )}
 
       {/* Modale de confirmation */}
       {showConfirmModal && (

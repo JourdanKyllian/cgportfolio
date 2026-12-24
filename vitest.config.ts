@@ -18,6 +18,7 @@ export default defineConfig({
         "lib/r2Quota.ts",
         "lib/mediaOptimize.ts",
         "lib/storage.ts",
+        "lib/permissions.ts",
         "lib/data/prestationsCatalog.ts",
         "app/api/admin/r2-usage/route.ts",
       ],
