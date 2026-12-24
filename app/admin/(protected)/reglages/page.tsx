@@ -487,7 +487,7 @@ export default function AdminReglagesPage() {
                   <span className="absolute top-0 left-[66.67%] -translate-x-1/2">
                     10 €
                   </span>
-                  <span className="absolute top-0 right-0">15 € / mois</span>
+                  <span className="absolute top-0 right-0">15 €</span>
                 </div>
               </div>
 
@@ -498,7 +498,7 @@ export default function AdminReglagesPage() {
                     htmlFor="r2-gb-input"
                     className="text-xs font-semibold text-cg-black uppercase"
                   >
-                    Par stockage (Go)
+                    Par stockage
                   </label>
                   <div className="flex items-center border border-cg-shellstone bg-cg-swan/40 px-2 focus-within:border-cg-royale focus-within:bg-cg-white">
                     <input
