@@ -31,10 +31,7 @@ export default function AdminLoginPage() {
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!active) return;
-      if (
-        session &&
-        session.user.id === process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID
-      ) {
+      if (session) {
         void fetch("/api/admin/session", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -87,15 +84,6 @@ export default function AdminLoginPage() {
         setFailedAttempts(nextAttempts);
         setCooldownSeconds(delay);
         setErrorMessage("Identifiants incorrects ou accès refusé.");
-        setIsLoading(false);
-        return;
-      }
-
-      if (
-        data.session.user.id !== process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID
-      ) {
-        await supabase.auth.signOut();
-        setErrorMessage("Ce compte n'est pas habilité à administrer ce studio.");
         setIsLoading(false);
         return;
       }

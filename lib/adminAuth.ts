@@ -12,40 +12,22 @@ async function logRejectedAdminAttempt(reason: string): Promise<void> {
   lastSecurityLogAt = now;
 
   console.warn(`[SECURITY] Accès admin refusé : ${reason}`);
+}
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  const userId = process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID?.trim();
-  if (!url || !serviceKey || !userId) return;
-
-  try {
-    const adminDb = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    await adminDb.from("admin_activity_logs").insert([
-      {
-        user_id: userId,
-        actor: "Sécurité",
-        action: "Accès refusé",
-        entity_type: "Authentification",
-        entity_label: reason.slice(0, 120),
-      },
-    ]);
-  } catch {
-    // Silencieux si la table n'est pas encore créée
-  }
+export interface VerifiedAdminUser {
+  readonly id: string;
+  readonly email?: string;
 }
 
 /**
- * Vérifie côté serveur qu'un jeton d'accès Supabase correspond bien
- * au propriétaire du portfolio (`NEXT_PUBLIC_PORTFOLIO_USER_ID`).
+ * Vérifie côté serveur qu'un jeton d'accès Supabase correspond à un utilisateur
+ * authentifié de l'instance dédiée (et actif dans `user_roles` si la table est présente).
  */
-export async function verifyAdminAccessToken(
+export async function getVerifiedAdminUser(
   accessToken: string | null | undefined
-): Promise<boolean> {
-  const expectedUserId = process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID?.trim();
-  if (!supabase || !expectedUserId || !accessToken || !accessToken.trim()) {
-    return false;
+): Promise<VerifiedAdminUser | null> {
+  if (!supabase || !accessToken || !accessToken.trim()) {
+    return null;
   }
 
   const token = accessToken.trim();
@@ -54,16 +36,39 @@ export async function verifyAdminAccessToken(
     const { data, error } = await supabase.auth.getUser(token);
     if (error || !data?.user) {
       void logRejectedAdminAttempt("Jeton invalide ou expiré");
-      return false;
+      return null;
     }
-    const isOwner = data.user.id === expectedUserId;
-    if (!isOwner) {
-      void logRejectedAdminAttempt(
-        `Tentative inter-tenant (${data.user.email || data.user.id})`
-      );
+
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    if (url && serviceKey) {
+      const adminDb = createClient(url, serviceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data: roleRow, error: roleError } = await adminDb
+        .from("user_roles")
+        .select("is_active")
+        .eq("user_id", data.user.id)
+        .maybeSingle();
+
+      // Si la table existe et que le compte est explicitement désactivé, on refuse
+      if (!roleError && roleRow && roleRow.is_active === false) {
+        void logRejectedAdminAttempt(
+          `Compte désactivé (${data.user.email || data.user.id})`
+        );
+        return null;
+      }
     }
-    return isOwner;
+
+    return { id: data.user.id, email: data.user.email };
   } catch {
-    return false;
+    return null;
   }
+}
+
+export async function verifyAdminAccessToken(
+  accessToken: string | null | undefined
+): Promise<boolean> {
+  const user = await getVerifiedAdminUser(accessToken);
+  return user !== null;
 }
