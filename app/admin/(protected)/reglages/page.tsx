@@ -18,6 +18,7 @@ import {
   AdminProfilePanel,
   AdminUsersManager,
 } from "@/components/admin/AdminUsersManager";
+import { useAdminSession } from "@/components/admin/AdminSessionContext";
 import {
   R2_BYTES_PER_GB,
   R2_FREE_TIER_BYTES,
@@ -72,7 +73,10 @@ function parseLocaleFloat(raw: string): number {
 type ReglagesTab = "profile" | "r2" | "users";
 
 export default function AdminReglagesPage() {
+  const { canAccess } = useAdminSession();
+  const canManageSettings = canAccess("reglages");
   const [activeTab, setActiveTab] = useState<ReglagesTab>("profile");
+  const effectiveTab: ReglagesTab = canManageSettings ? activeTab : "profile";
 
   // État réellement enregistré
   const [saved, setSaved] = useState<SavedQuotaState>({
@@ -282,7 +286,7 @@ export default function AdminReglagesPage() {
               type="button"
               onClick={() => setActiveTab("profile")}
               className={`inline-flex h-9 cursor-pointer items-center gap-2 px-4 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
-                activeTab === "profile"
+                effectiveTab === "profile"
                   ? "bg-cg-royale text-cg-white"
                   : "text-cg-ink hover:bg-cg-swan hover:text-cg-royale"
               }`}
@@ -290,30 +294,34 @@ export default function AdminReglagesPage() {
               <UserCircle2 className="h-3.5 w-3.5" />
               Mon profil
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("r2")}
-              className={`inline-flex h-9 cursor-pointer items-center gap-2 border-l border-cg-shellstone px-4 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
-                activeTab === "r2"
-                  ? "bg-cg-royale text-cg-white"
-                  : "text-cg-ink hover:bg-cg-swan hover:text-cg-royale"
-              }`}
-            >
-              <HardDrive className="h-3.5 w-3.5" />
-              Stockage R2
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("users")}
-              className={`inline-flex h-9 cursor-pointer items-center gap-2 border-l border-cg-shellstone px-4 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
-                activeTab === "users"
-                  ? "bg-cg-royale text-cg-white"
-                  : "text-cg-ink hover:bg-cg-swan hover:text-cg-royale"
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" />
-              Utilisateurs &amp; Droits
-            </button>
+            {canManageSettings && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("r2")}
+                  className={`inline-flex h-9 cursor-pointer items-center gap-2 border-l border-cg-shellstone px-4 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
+                    effectiveTab === "r2"
+                      ? "bg-cg-royale text-cg-white"
+                      : "text-cg-ink hover:bg-cg-swan hover:text-cg-royale"
+                  }`}
+                >
+                  <HardDrive className="h-3.5 w-3.5" />
+                  Stockage R2
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("users")}
+                  className={`inline-flex h-9 cursor-pointer items-center gap-2 border-l border-cg-shellstone px-4 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
+                    effectiveTab === "users"
+                      ? "bg-cg-royale text-cg-white"
+                      : "text-cg-ink hover:bg-cg-swan hover:text-cg-royale"
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  Utilisateurs &amp; Droits
+                </button>
+              </>
+            )}
           </nav>
 
           {feedback && (
@@ -327,9 +335,9 @@ export default function AdminReglagesPage() {
         </div>
       </header>
 
-      {activeTab === "profile" ? (
+      {effectiveTab === "profile" ? (
         <AdminProfilePanel />
-      ) : activeTab === "users" ? (
+      ) : effectiveTab === "users" ? (
         <AdminUsersManager />
       ) : (
       <div className="mx-auto w-full max-w-4xl flex-1 space-y-4">

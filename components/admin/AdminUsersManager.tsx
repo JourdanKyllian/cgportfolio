@@ -26,6 +26,8 @@ import {
   type AdminPageId,
   type AdminUserRecord,
 } from "@/lib/permissions";
+import { supabase } from "@/lib/supabase";
+import { useAdminSession } from "@/components/admin/AdminSessionContext";
 
 const GROUPS: readonly AdminPageDef["group"][] = [
   "Portfolio",
@@ -58,44 +60,36 @@ function samePermissions(
 }
 
 export function AdminProfilePanel() {
-  const [currentUser, setCurrentUser] = useState<AdminUserRecord>(
-    DEFAULT_ADMIN_USERS[0]
-  );
+  const { user: currentUser, isLiveSupabase } = useAdminSession();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      const loaded = loadInitialUsers();
-      setCurrentUser(loaded[0] ?? DEFAULT_ADMIN_USERS[0]);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
     if (!feedback) return;
-    const t = setTimeout(() => setFeedback(null), 4500);
+    const t = setTimeout(() => setFeedback(null), 5000);
     return () => clearTimeout(t);
   }, [feedback]);
 
   useEffect(() => {
     if (!error) return;
-    const t = setTimeout(() => setError(null), 4500);
+    const t = setTimeout(() => setError(null), 5000);
     return () => clearTimeout(t);
   }, [error]);
 
   const canSubmit =
+    !isSubmitting &&
     currentPassword.trim().length > 0 &&
     newPassword.trim().length > 0 &&
     confirmPassword.trim().length > 0;
 
-  const handleSaveProfilePassword = (e: React.FormEvent) => {
+  const handleSaveProfilePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -116,6 +110,39 @@ export function AdminProfilePanel() {
       return;
     }
 
+    if (isLiveSupabase && supabase) {
+      setIsSubmitting(true);
+      try {
+        const { error: checkError } = await supabase.auth.signInWithPassword({
+          email: currentUser.email,
+          password: currentPassword,
+        });
+        if (checkError) {
+          setError("Le mot de passe actuel est incorrect.");
+          return;
+        }
+
+        const { error: updateError } = await supabase.auth.updateUser({
+          password: newPassword,
+        });
+        if (updateError) {
+          setError(updateError.message || "Impossible de mettre à jour le mot de passe.");
+          return;
+        }
+
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+        setShowCurrent(false);
+        setShowNew(false);
+        setShowConfirm(false);
+        setFeedback("Votre mot de passe a bien été mis à jour.");
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
@@ -123,7 +150,29 @@ export function AdminProfilePanel() {
     setShowNew(false);
     setShowConfirm(false);
     setFeedback(
-      "Mot de passe personnel vérifié et prêt à être mis à jour (actif dès le branchement Supabase Auth)."
+      "Mot de passe personnel vérifié (aperçu local sans Supabase)."
+    );
+  };
+
+  const handleSendSelfReset = async () => {
+    setError(null);
+    if (isLiveSupabase && supabase) {
+      const origin =
+        typeof window !== "undefined" ? window.location.origin : "";
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        currentUser.email,
+        { redirectTo: `${origin}/admin/login` }
+      );
+      if (resetError) {
+        setError(resetError.message || "Échec de l'envoi de l'e-mail.");
+        return;
+      }
+      setFeedback(`E-mail de réinitialisation envoyé à ${currentUser.email}.`);
+      return;
+    }
+
+    setFeedback(
+      `E-mail de réinitialisation simulé pour ${currentUser.email}.`
     );
   };
 
@@ -153,11 +202,7 @@ export function AdminProfilePanel() {
 
           <button
             type="button"
-            onClick={() =>
-              setFeedback(
-                `E-mail de réinitialisation prêt à être envoyé à ${currentUser.email} (actif dès le branchement Supabase Auth).`
-              )
-            }
+            onClick={() => void handleSendSelfReset()}
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 border border-cg-shellstone bg-cg-white px-3 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white"
           >
             <Mail className="h-3 w-3" />
@@ -192,7 +237,7 @@ export function AdminProfilePanel() {
             </div>
           )}
 
-          <form onSubmit={handleSaveProfilePassword} className="space-y-4">
+          <form onSubmit={(e) => void handleSaveProfilePassword(e)} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label
@@ -293,7 +338,7 @@ export function AdminProfilePanel() {
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cg-shellstone/70 pt-3">
               <p className="text-[11px] text-cg-muted">
-                Pour des raisons de sécurité, votre mot de passe actuel sera
+                Pour des raisons de sécurité, votre mot de passe actuel est
                 revérifié par Supabase Auth avant la modification.
               </p>
               <button
@@ -306,7 +351,7 @@ export function AdminProfilePanel() {
                 }`}
               >
                 <Check className="h-3.5 w-3.5" />
-                Mettre à jour
+                {isSubmitting ? "Vérification…" : "Mettre à jour"}
               </button>
             </div>
           </form>
@@ -317,13 +362,12 @@ export function AdminProfilePanel() {
 }
 
 export function AdminUsersManager() {
+  const { user: currentUser, isLiveSupabase, getAccessToken } =
+    useAdminSession();
   const [users, setUsers] = useState<AdminUserRecord[]>([...DEFAULT_ADMIN_USERS]);
+  const [isLoading, setIsLoading] = useState(isLiveSupabase);
+  const [isBusy, setIsBusy] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
-
-  // En aperçu local, l'utilisateur connecté est le propriétaire (super_admin).
-  // Une fois Supabase branché, cet ID viendra directement de `session.user.id`.
-  const currentUser = users[0] ?? DEFAULT_ADMIN_USERS[0];
-  const currentUserId = currentUser.id;
 
   // État brouillon de la fiche utilisateur ouverte
   const [draftPermissions, setDraftPermissions] = useState<AdminPageId[]>([]);
@@ -338,24 +382,76 @@ export function AdminUsersManager() {
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [modalError, setModalError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const authFetch = async (url: string, init?: RequestInit) => {
+    const token = await getAccessToken();
+    const headers = new Headers(init?.headers);
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (init?.body && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+    return fetch(url, { ...init, headers, cache: "no-store" });
+  };
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setUsers(loadInitialUsers());
-    }, 0);
-    return () => clearTimeout(timer);
-  }, []);
+    if (!isLiveSupabase) {
+      const timer = setTimeout(() => {
+        setUsers(loadInitialUsers());
+        setIsLoading(false);
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+
+    let active = true;
+    const load = async () => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const token = await getAccessToken();
+        const res = await fetch("/api/admin/users", {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          cache: "no-store",
+        });
+        const data = (await res.json()) as {
+          users?: AdminUserRecord[];
+          error?: string;
+        };
+        if (!active) return;
+        if (!res.ok) {
+          setError(data.error || "Impossible de charger les administrateurs.");
+          return;
+        }
+        setUsers(data.users ?? []);
+      } catch {
+        if (active) setError("Erreur réseau lors du chargement des utilisateurs.");
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [isLiveSupabase, getAccessToken]);
 
   useEffect(() => {
     if (!feedback) return;
-    const t = setTimeout(() => setFeedback(null), 4500);
+    const t = setTimeout(() => setFeedback(null), 5000);
     return () => clearTimeout(t);
   }, [feedback]);
 
   useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 6000);
+    return () => clearTimeout(t);
+  }, [error]);
+
+  useEffect(() => {
     if (!modalError) return;
-    const t = setTimeout(() => setModalError(null), 4500);
+    const t = setTimeout(() => setModalError(null), 5000);
     return () => clearTimeout(t);
   }, [modalError]);
 
@@ -374,9 +470,9 @@ export function AdminUsersManager() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isAddModalOpen, isLeaveModalOpen, pendingDeleteUser]);
 
-  const persistUsers = (next: AdminUserRecord[]) => {
+  const persistLocalUsers = (next: AdminUserRecord[]) => {
     setUsers(next);
-    if (typeof window !== "undefined") {
+    if (!isLiveSupabase && typeof window !== "undefined") {
       window.localStorage.setItem(ADMIN_USERS_STORAGE_KEY, JSON.stringify(next));
     }
   };
@@ -415,39 +511,74 @@ export function AdminUsersManager() {
     closeUserDetail();
   };
 
-  const handleSaveDetail = (goBackAfter = false) => {
-    if (!editingUser) return;
+  const handleSaveDetail = async (goBackAfter = false) => {
+    if (!editingUser || isBusy) return;
     const setInitialPassword =
       !editingUser.hasPassword && draftPassword.trim().length > 0;
     if (setInitialPassword && draftPassword.trim().length < 8) {
-      setFeedback("Le mot de passe doit contenir au moins 8 caractères.");
+      setError("Le mot de passe initial doit contenir au moins 8 caractères.");
       return;
     }
 
-    if (editingUser.role !== "super_admin") {
-      const next = users.map((u) =>
-        u.id === editingUser.id
-          ? {
-              ...u,
-              permissions: [...draftPermissions],
-              hasPassword: u.hasPassword || setInitialPassword,
-            }
-          : u
-      );
-      persistUsers(next);
+    if (isLiveSupabase) {
+      setIsBusy(true);
+      setError(null);
+      try {
+        const res = await authFetch(`/api/admin/users/${editingUser.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            permissions: draftPermissions,
+            ...(setInitialPassword
+              ? { initialPassword: draftPassword.trim() }
+              : {}),
+          }),
+        });
+        const data = (await res.json()) as {
+          user?: AdminUserRecord;
+          error?: string;
+        };
+        if (!res.ok || !data.user) {
+          setError(data.error || "Impossible d'enregistrer les modifications.");
+          return;
+        }
+        setUsers((prev) =>
+          prev.map((u) => (u.id === data.user!.id ? data.user! : u))
+        );
+        setDraftPermissions([...data.user.permissions]);
+        setDraftPassword("");
+        setShowPassword(false);
+        setFeedback(
+          setInitialPassword
+            ? `Accès et mot de passe initial enregistrés pour ${data.user.name}.`
+            : `Accès enregistrés pour ${data.user.name}.`
+        );
+        if (goBackAfter) closeUserDetail();
+      } catch {
+        setError("Erreur réseau lors de la sauvegarde.");
+      } finally {
+        setIsBusy(false);
+      }
+      return;
     }
 
+    const next = users.map((u) =>
+      u.id === editingUser.id
+        ? {
+            ...u,
+            permissions: [...draftPermissions],
+            hasPassword: u.hasPassword || setInitialPassword,
+          }
+        : u
+    );
+    persistLocalUsers(next);
     setDraftPassword("");
     setShowPassword(false);
     setFeedback(
       setInitialPassword
-        ? `Accès et mot de passe initial enregistrés pour ${editingUser.name} (appliqué via Supabase Auth en prod).`
+        ? `Accès et mot de passe initial enregistrés pour ${editingUser.name}.`
         : `Accès enregistrés pour ${editingUser.name}.`
     );
-
-    if (goBackAfter) {
-      closeUserDetail();
-    }
+    if (goBackAfter) closeUserDetail();
   };
 
   const handleToggleDraftPermission = (pageId: AdminPageId) => {
@@ -458,7 +589,7 @@ export function AdminUsersManager() {
     );
   };
 
-  const handleCreateUser = (e: React.FormEvent) => {
+  const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = newName.trim();
     const trimmedEmail = newEmail.trim().toLowerCase();
@@ -466,58 +597,157 @@ export function AdminUsersManager() {
       setModalError("Merci de renseigner le nom et l'e-mail.");
       return;
     }
+
+    if (isLiveSupabase) {
+      setIsBusy(true);
+      setModalError(null);
+      try {
+        const res = await authFetch("/api/admin/users", {
+          method: "POST",
+          body: JSON.stringify({ name: trimmedName, email: trimmedEmail }),
+        });
+        const data = (await res.json()) as {
+          user?: AdminUserRecord;
+          error?: string;
+        };
+        if (!res.ok || !data.user) {
+          setModalError(
+            data.error || "Impossible de créer/inviter cet utilisateur."
+          );
+          return;
+        }
+        setUsers((prev) => [...prev, data.user!]);
+        setNewName("");
+        setNewEmail("");
+        setIsAddModalOpen(false);
+        setFeedback(
+          `${data.user.name} invité avec 0 accès par défaut. Un e-mail Supabase lui a été envoyé.`
+        );
+      } catch {
+        setModalError("Erreur réseau lors de la création.");
+      } finally {
+        setIsBusy(false);
+      }
+      return;
+    }
+
     if (users.some((u) => u.email.toLowerCase() === trimmedEmail)) {
       setModalError("Un utilisateur avec cet e-mail existe déjà.");
       return;
     }
-
     const created = createMemberUser({
       id: `user-${Date.now()}`,
       name: trimmedName,
       email: trimmedEmail,
     });
-    const next = [...users, created];
-    persistUsers(next);
+    persistLocalUsers([...users, created]);
     setNewName("");
     setNewEmail("");
     setModalError(null);
     setIsAddModalOpen(false);
-    setFeedback(
-      `${created.name} créé avec 0 accès par défaut (en prod, un e-mail d'invitation Supabase lui permettra de choisir son mot de passe).`
-    );
+    setFeedback(`${created.name} créé avec 0 accès par défaut (mode local).`);
   };
 
-  const handleToggleActive = (userId: string) => {
+  const handleToggleActive = async (userId: string) => {
     const target = users.find((u) => u.id === userId);
-    if (!target || target.role === "super_admin") return;
-    const next = users.map((u) =>
-      u.id === userId ? { ...u, isActive: !u.isActive } : u
-    );
-    persistUsers(next);
-  };
+    if (!target || target.role === "super_admin" || isBusy) return;
 
-  const handleDeleteUser = (userId: string) => {
-    const target = users.find((u) => u.id === userId);
-    if (!target || target.role === "super_admin") return;
-    const next = users.filter((u) => u.id !== userId);
-    persistUsers(next);
-    setPendingDeleteUser(null);
-    if (editingUserId === userId) {
-      closeUserDetail();
+    if (isLiveSupabase) {
+      setIsBusy(true);
+      setError(null);
+      try {
+        const res = await authFetch(`/api/admin/users/${userId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ isActive: !target.isActive }),
+        });
+        const data = (await res.json()) as {
+          user?: AdminUserRecord;
+          error?: string;
+        };
+        if (!res.ok || !data.user) {
+          setError(data.error || "Impossible de modifier le statut.");
+          return;
+        }
+        setUsers((prev) =>
+          prev.map((u) => (u.id === data.user!.id ? data.user! : u))
+        );
+      } finally {
+        setIsBusy(false);
+      }
+      return;
     }
+
+    persistLocalUsers(
+      users.map((u) =>
+        u.id === userId ? { ...u, isActive: !u.isActive } : u
+      )
+    );
+  };
+
+  const handleDeleteUser = async (userId: string) => {
+    const target = users.find((u) => u.id === userId);
+    if (!target || target.role === "super_admin" || isBusy) return;
+
+    if (isLiveSupabase) {
+      setIsBusy(true);
+      setError(null);
+      try {
+        const res = await authFetch(`/api/admin/users/${userId}`, {
+          method: "DELETE",
+        });
+        const data = (await res.json()) as { error?: string };
+        if (!res.ok) {
+          setError(data.error || "Impossible de supprimer cet utilisateur.");
+          return;
+        }
+        setUsers((prev) => prev.filter((u) => u.id !== userId));
+        setPendingDeleteUser(null);
+        if (editingUserId === userId) closeUserDetail();
+        setFeedback(`Utilisateur « ${target.name} » supprimé définitivement.`);
+      } finally {
+        setIsBusy(false);
+      }
+      return;
+    }
+
+    persistLocalUsers(users.filter((u) => u.id !== userId));
+    setPendingDeleteUser(null);
+    if (editingUserId === userId) closeUserDetail();
     setFeedback(`Utilisateur « ${target.name} » supprimé.`);
   };
 
-  const handleSendPasswordReset = () => {
-    if (!editingUser) return;
-    setFeedback(
-      `E-mail de réinitialisation prêt à être envoyé à ${editingUser.email} (actif dès le branchement Supabase Auth).`
-    );
+  const handleSendPasswordReset = async () => {
+    if (!editingUser || isBusy) return;
+    if (isLiveSupabase) {
+      setIsBusy(true);
+      setError(null);
+      try {
+        const res = await authFetch(
+          `/api/admin/users/${editingUser.id}/reset-password`,
+          { method: "POST" }
+        );
+        const data = (await res.json()) as { mode?: string; error?: string };
+        if (!res.ok) {
+          setError(data.error || "Échec de l'envoi de l'e-mail.");
+          return;
+        }
+        setFeedback(
+          data.mode === "invite"
+            ? `Invitation renvoyée à ${editingUser.email}.`
+            : `E-mail de réinitialisation envoyé à ${editingUser.email}.`
+        );
+      } finally {
+        setIsBusy(false);
+      }
+      return;
+    }
+
+    setFeedback(`E-mail simulé pour ${editingUser.email} (mode local).`);
   };
 
   // Liste des utilisateurs gérables : exclut toujours le super_admin ET soi-même
   const manageableUsers = users.filter(
-    (u) => u.role !== "super_admin" && u.id !== currentUserId
+    (u) => u.role !== "super_admin" && u.id !== currentUser.id
   );
 
   return (
@@ -528,6 +758,19 @@ export function AdminUsersManager() {
           <button
             type="button"
             onClick={() => setFeedback(null)}
+            className="cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div className="mb-3 flex shrink-0 items-center justify-between gap-2 border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-800">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
             className="cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
@@ -563,7 +806,16 @@ export function AdminUsersManager() {
           </div>
 
           <div className="min-h-0 flex-1 divide-y divide-cg-shellstone overflow-y-auto border border-cg-shellstone">
-            {manageableUsers.length === 0 ? (
+            {isLoading ? (
+              <div className="space-y-3 p-4">
+                {[1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="h-14 animate-pulse bg-cg-swan"
+                  />
+                ))}
+              </div>
+            ) : manageableUsers.length === 0 ? (
               <div className="flex h-full min-h-[140px] flex-col items-center justify-center p-8 text-center text-xs text-cg-muted">
                 Aucun autre administrateur configuré pour le moment.
               </div>
@@ -583,6 +835,11 @@ export function AdminUsersManager() {
                         {user.permissions.length > 1 ? "s" : ""} autorisée
                         {user.permissions.length > 1 ? "s" : ""}
                       </span>
+                      {!user.hasPassword && (
+                        <span className="bg-amber-50 px-2 py-0.5 text-[9px] font-semibold text-amber-800 uppercase">
+                          En attente
+                        </span>
+                      )}
                       {!user.isActive && (
                         <span className="bg-red-50 px-2 py-0.5 text-[9px] font-semibold text-red-700 uppercase">
                           Désactivé
@@ -605,16 +862,18 @@ export function AdminUsersManager() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleToggleActive(user.id)}
-                      className="h-8 cursor-pointer border border-cg-shellstone px-2.5 text-[10px] font-semibold text-cg-ink uppercase transition-colors hover:border-cg-black"
+                      disabled={isBusy}
+                      onClick={() => void handleToggleActive(user.id)}
+                      className="h-8 cursor-pointer border border-cg-shellstone px-2.5 text-[10px] font-semibold text-cg-ink uppercase transition-colors hover:border-cg-black disabled:opacity-50"
                     >
                       {user.isActive ? "Désactiver" : "Activer"}
                     </button>
                     <button
                       type="button"
+                      disabled={isBusy}
                       onClick={() => setPendingDeleteUser(user)}
                       title="Supprimer"
-                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-red-200 text-red-700 transition-colors hover:border-red-700 hover:bg-red-700 hover:text-cg-white"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-red-200 text-red-700 transition-colors hover:border-red-700 hover:bg-red-700 hover:text-cg-white disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -660,37 +919,39 @@ export function AdminUsersManager() {
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => handleToggleActive(editingUser.id)}
-                className="h-8 cursor-pointer border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-ink uppercase transition-colors hover:border-cg-black"
+                disabled={isBusy}
+                onClick={() => void handleToggleActive(editingUser.id)}
+                className="h-8 cursor-pointer border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-ink uppercase transition-colors hover:border-cg-black disabled:opacity-50"
               >
                 {editingUser.isActive ? "Désactiver" : "Activer"}
               </button>
               <button
                 type="button"
+                disabled={isBusy}
                 onClick={() => setPendingDeleteUser(editingUser)}
                 title="Supprimer cet utilisateur"
-                className="inline-flex h-8 cursor-pointer items-center gap-1 border border-red-200 bg-cg-white px-2.5 text-[10px] font-semibold text-red-700 uppercase transition-colors hover:border-red-700 hover:bg-red-700 hover:text-cg-white"
+                className="inline-flex h-8 cursor-pointer items-center gap-1 border border-red-200 bg-cg-white px-2.5 text-[10px] font-semibold text-red-700 uppercase transition-colors hover:border-red-700 hover:bg-red-700 hover:text-cg-white disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Supprimer
               </button>
               <button
                 type="button"
-                disabled={!isDirty}
-                onClick={() => handleSaveDetail(false)}
+                disabled={!isDirty || isBusy}
+                onClick={() => void handleSaveDetail(false)}
                 className={`inline-flex h-8 items-center gap-1.5 px-4 text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors ${
-                  isDirty
+                  isDirty && !isBusy
                     ? "cursor-pointer bg-cg-royale text-cg-white hover:bg-cg-sapphire"
                     : "cursor-not-allowed border border-cg-shellstone bg-cg-swan text-cg-muted"
                 }`}
               >
                 <Check className="h-3.5 w-3.5" />
-                Sauvegarder
+                {isBusy ? "Enregistrement…" : "Sauvegarder"}
               </button>
             </div>
           </div>
 
-          {/* Barre compacte Mot de passe (1 ligne sur desktop) */}
+          {/* Barre compacte Mot de passe */}
           <section className="flex shrink-0 flex-col gap-2 border border-cg-shellstone bg-cg-swan/35 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
             {editingUser.hasPassword ? (
               <>
@@ -706,8 +967,9 @@ export function AdminUsersManager() {
 
                 <button
                   type="button"
-                  onClick={handleSendPasswordReset}
-                  className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white"
+                  disabled={isBusy}
+                  onClick={() => void handleSendPasswordReset()}
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white disabled:opacity-50"
                 >
                   <Mail className="h-3 w-3" />
                   Envoyer lien par e-mail
@@ -752,8 +1014,9 @@ export function AdminUsersManager() {
 
                 <button
                   type="button"
-                  onClick={handleSendPasswordReset}
-                  className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white"
+                  disabled={isBusy}
+                  onClick={() => void handleSendPasswordReset()}
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white disabled:opacity-50"
                 >
                   <Mail className="h-3 w-3" />
                   Renvoyer l&apos;invitation
@@ -880,7 +1143,10 @@ export function AdminUsersManager() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateUser} className="space-y-4 p-5">
+            <form
+              onSubmit={(e) => void handleCreateUser(e)}
+              className="space-y-4 p-5"
+            >
               {modalError && (
                 <div className="flex items-start justify-between gap-2 border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
                   <span>{modalError}</span>
@@ -949,10 +1215,11 @@ export function AdminUsersManager() {
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 bg-cg-royale px-5 text-xs font-semibold tracking-[0.12em] text-cg-white uppercase hover:bg-cg-sapphire"
+                  disabled={isBusy}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 bg-cg-royale px-5 text-xs font-semibold tracking-[0.12em] text-cg-white uppercase hover:bg-cg-sapphire disabled:opacity-50"
                 >
                   <Plus className="h-4 w-4" />
-                  Créer (0 accès)
+                  {isBusy ? "Création…" : "Créer (0 accès)"}
                 </button>
               </div>
             </form>
@@ -1015,8 +1282,9 @@ export function AdminUsersManager() {
               </button>
               <button
                 type="button"
-                onClick={() => handleDeleteUser(pendingDeleteUser.id)}
-                className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 bg-red-700 px-4 text-xs font-bold tracking-[0.08em] text-cg-white uppercase transition-colors hover:bg-red-800"
+                disabled={isBusy}
+                onClick={() => void handleDeleteUser(pendingDeleteUser.id)}
+                className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 bg-red-700 px-4 text-xs font-bold tracking-[0.08em] text-cg-white uppercase transition-colors hover:bg-red-800 disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5 shrink-0" />
                 Supprimer définitivement
@@ -1071,11 +1339,12 @@ export function AdminUsersManager() {
             <div className="grid grid-cols-1 gap-3 border-t border-cg-shellstone bg-cg-swan/50 px-6 py-4 sm:grid-cols-2">
               <button
                 type="button"
+                disabled={isBusy}
                 onClick={() => {
                   setIsLeaveModalOpen(false);
-                  handleSaveDetail(true);
+                  void handleSaveDetail(true);
                 }}
-                className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 border border-cg-royale bg-cg-white px-4 text-xs font-semibold tracking-[0.08em] text-cg-royale uppercase transition-colors hover:bg-cg-royale/5"
+                className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 border border-cg-royale bg-cg-white px-4 text-xs font-semibold tracking-[0.08em] text-cg-royale uppercase transition-colors hover:bg-cg-royale/5 disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5 shrink-0" />
                 Sauvegarder et quitter
