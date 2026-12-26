@@ -23,7 +23,6 @@ import {
   X,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-import { DEFAULT_DISCIPLINES, DEFAULT_PROJECTS } from "@/lib/data/editorial";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { MiniRichTextEditor } from "@/components/admin/MiniRichTextEditor";
 import { DynamicSocialLinks } from "@/components/admin/DynamicSocialLinks";
@@ -113,55 +112,14 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
   useEffect(() => {
     const load = async () => {
       if (!isSupabaseConfigured() || !supabase) {
-        setDisciplines(DEFAULT_DISCIPLINES);
-        if (!isNew && projectId) {
-          const demo = DEFAULT_PROJECTS.find((p) => String(p.id) === projectId);
-          if (demo) {
-            setTitle(demo.title);
-            setSlug(demo.slug);
-            setSlugEditedManually(true);
-            setDisciplineId(demo.discipline_id ? String(demo.discipline_id) : "");
-            setLocation(demo.location);
-            setEventDate(demo.event_date);
-            setSummary(demo.summary);
-            setDescription(demo.description);
-            setCoverUrl(demo.cover_url);
-            setVisibility(demo.is_published ? "public" : "inactif");
-            setIsFeatured(demo.is_featured);
-            setTags(
-              demo.discipline?.name
-                ? [demo.discipline.name, "Reportage"]
-                : ["Reportage"]
-            );
-
-            const demoPhotos: DetailPhoto[] = (demo.project_media ?? [])
-              .filter((m) => m.media_type === "image")
-              .map((m, idx) => ({
-                id: `photo-${idx}-${Date.now()}`,
-                url: m.public_url,
-                storagePath: m.storage_path,
-                caption: m.caption,
-              }));
-
-            const initialDetail: ProjectDetailBlock = {
-              id: "detail-1",
-              title: "Galerie du reportage",
-              description: demo.summary || "",
-              youtubeUrl: "",
-              photos: demoPhotos,
-            };
-            setDetails([initialDetail]);
-            setActiveDetailId(initialDetail.id);
-          }
-        }
+        setDisciplines([]);
         setIsLoading(false);
         return;
       }
 
       const { data: discData } = await supabase
-        .from("disciplines")
+        .from("categories")
         .select("*")
-        .eq("user_id", process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID)
         .order("display_order", { ascending: true });
 
       if (discData) setDisciplines(discData as Discipline[]);
@@ -169,9 +127,8 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
       if (!isNew && projectId) {
         const { data: projData, error } = await supabase
           .from("projects")
-          .select("*, project_media(*)")
+          .select("*")
           .eq("id", projectId)
-          .eq("user_id", process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID)
           .single();
 
         if (error || !projData) {
@@ -430,7 +387,8 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
       return;
     }
 
-    const userId = process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID;
+    const { data: authData } = await supabase.auth.getUser();
+    const userId = authData.user?.id;
     if (!userId) return;
 
     setIsSaving(true);
@@ -439,7 +397,7 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
       user_id: userId,
       title: title.trim(),
       slug: finalSlug,
-      discipline_id: disciplineId ? Number(disciplineId) : null,
+      category_id: disciplineId ? Number(disciplineId) : null,
       location: location.trim(),
       event_date: eventDate.trim(),
       summary: summary.trim(),

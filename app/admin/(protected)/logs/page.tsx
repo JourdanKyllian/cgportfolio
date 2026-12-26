@@ -6,36 +6,6 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import type { ActivityLog } from "@/types";
 
-const DEMO_LOGS: ActivityLog[] = [
-  {
-    id: 1,
-    user_id: "demo",
-    actor: "Studio",
-    action: "Publication",
-    entity_type: "Reportage",
-    entity_label: "Grand Prix Pro Elite — Saumur",
-    created_at: "2026-05-18T10:12:00Z",
-  },
-  {
-    id: 2,
-    user_id: "demo",
-    actor: "Studio",
-    action: "Modification",
-    entity_type: "Configuration",
-    entity_label: "Mode Hero : Photo HD",
-    created_at: "2026-05-15T16:40:00Z",
-  },
-  {
-    id: 3,
-    user_id: "demo",
-    actor: "Sécurité",
-    action: "Connexion",
-    entity_type: "Authentification",
-    entity_label: "Session studio ouverte",
-    created_at: "2026-05-14T08:55:00Z",
-  },
-];
-
 export default function AdminLogsPage() {
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -45,7 +15,7 @@ export default function AdminLogsPage() {
   const loadLogs = async () => {
     setIsLoading(true);
     if (!isSupabaseConfigured() || !supabase) {
-      setLogs(DEMO_LOGS);
+      setLogs([]);
       setIsLoading(false);
       return;
     }
@@ -53,11 +23,10 @@ export default function AdminLogsPage() {
     const { data } = await supabase
       .from("admin_activity_logs")
       .select("*")
-      .eq("user_id", process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID)
       .order("created_at", { ascending })
       .limit(50);
 
-    setLogs((data as ActivityLog[] | null) ?? DEMO_LOGS);
+    setLogs((data as ActivityLog[] | null) ?? []);
     setIsLoading(false);
   };
 
@@ -66,7 +35,7 @@ export default function AdminLogsPage() {
     const init = async () => {
       if (!isSupabaseConfigured() || !supabase) {
         if (active) {
-          setLogs(DEMO_LOGS);
+          setLogs([]);
           setIsLoading(false);
         }
         return;
@@ -74,11 +43,10 @@ export default function AdminLogsPage() {
       const { data } = await supabase
         .from("admin_activity_logs")
         .select("*")
-        .eq("user_id", process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID)
         .order("created_at", { ascending: false })
         .limit(50);
       if (active) {
-        setLogs((data as ActivityLog[] | null) ?? DEMO_LOGS);
+        setLogs((data as ActivityLog[] | null) ?? []);
         setIsLoading(false);
       }
     };

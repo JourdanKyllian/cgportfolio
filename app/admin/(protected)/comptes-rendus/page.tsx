@@ -22,29 +22,9 @@ interface CompteRenduItem {
   updated_at: string;
 }
 
-const CLIENT_OPTIONS = [
-  { id: 1, name: "Jean-Baptiste Moreau", company: "Haras de Brullemail" },
-  { id: 2, name: "Claire Deschamps", company: "Pôle Équestre de Saumur" },
-  { id: 3, name: "Club Hockey Côte Fleurie", company: "" },
-];
+const CLIENT_OPTIONS: { id: number; name: string; company: string }[] = [];
 
-const INITIAL_DOCS: CompteRenduItem[] = [
-  {
-    id: 1,
-    title: "Haras de Brullemail — Repérage",
-    client_name: "Jean-Baptiste Moreau (Haras de Brullemail)",
-    content_html:
-      "<p><strong>Objectifs du tournage :</strong></p><ul><li>Captation à l’aube dans les herbages (lumière rasante).</li><li>Portraits au modèle des étalons en noir et blanc contrasté.</li><li>Séquences 4K pour le film de présentation annuel.</li></ul>",
-    updated_at: "2026-05-14T10:00:00Z",
-  },
-  {
-    id: 2,
-    title: "Grand Prix Saumur — Note de production",
-    client_name: "Claire Deschamps (Pôle Équestre de Saumur)",
-    content_html: "",
-    updated_at: "2026-05-10T15:30:00Z",
-  },
-];
+const INITIAL_DOCS: CompteRenduItem[] = [];
 
 function formatDateShort(iso: string): string {
   const d = new Date(iso);
@@ -213,7 +193,7 @@ function SearchableClientSelect({
 
 export default function AdminComptesRendusPage() {
   const [docs, setDocs] = useState<CompteRenduItem[]>(INITIAL_DOCS);
-  const [selectedId, setSelectedId] = useState<number | null>(INITIAL_DOCS[0].id);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [saveState, setSaveState] = useState<"saved" | "saving">("saved");
 

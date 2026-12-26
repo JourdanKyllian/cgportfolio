@@ -6,41 +6,6 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import type { ContactRequest, ContactRequestStatus } from "@/types";
 
-const DEMO_REQUESTS: ContactRequest[] = [
-  {
-    id: 1,
-    user_id: "demo",
-    ticket_id: "CG-84A2K",
-    service_slug: "concours",
-    service_label: "Photographie — Concours Équestres (CSO, Dressage, CCE)",
-    preferred_date: "Du 22 Mai 2026 au 24 Mai 2026 (3 jours)",
-    preferred_slot: "Journées complètes",
-    client_name: "Haras de Saint-Lô",
-    client_email: "communication@haras-saintlo.fr",
-    client_phone: "+33 6 12 34 56 78",
-    location: "Pôle Hippique de Saint-Lô",
-    message: "Nous souhaitons une couverture photo complète du Grand Prix ainsi que quelques séquences pour nos réseaux sociaux.",
-    status: "nouveau",
-    created_at: "2026-05-10T09:15:00Z",
-  },
-  {
-    id: 2,
-    user_id: "demo",
-    ticket_id: "CG-51M9P",
-    service_slug: "elevages-haras",
-    service_label: "Vidéo — Film de Présentation Haras & Écurie",
-    preferred_date: "04 Juin 2026",
-    preferred_slot: "09:00 — 10:30",
-    client_name: "Camille Laurent",
-    client_email: "camille@ecurie-normandie.fr",
-    client_phone: "",
-    location: "Deauville",
-    message: "Film court pour notre nouveau site web et dossier sponsors saison 2026.",
-    status: "planifie",
-    created_at: "2026-05-08T14:30:00Z",
-  },
-];
-
 const STATUS_OPTIONS: { value: ContactRequestStatus; label: string }[] = [
   { value: "nouveau", label: "Nouveau" },
   { value: "en_cours", label: "En cours" },
@@ -56,14 +21,13 @@ export default function AdminDemandesPage() {
   useEffect(() => {
     const load = async () => {
       if (!isSupabaseConfigured() || !supabase) {
-        setRequests(DEMO_REQUESTS);
+        setRequests([]);
         setIsLoading(false);
         return;
       }
       const { data } = await supabase
         .from("contact_requests")
         .select("*")
-        .eq("user_id", process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID)
         .order("created_at", { ascending: false });
 
       if (data) setRequests(data as ContactRequest[]);

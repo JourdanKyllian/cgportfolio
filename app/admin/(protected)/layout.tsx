@@ -102,7 +102,7 @@ export default function AdminProtectedLayout({
   const pathname = usePathname();
   const isLiveSupabase = isSupabaseConfigured() && Boolean(supabase);
 
-  const [isAuthorized, setIsAuthorized] = useState(() => !isLiveSupabase);
+  const [isAuthorized, setIsAuthorized] = useState(false);
   const [currentUser, setCurrentUser] = useState<AdminUserRecord>(
     DEFAULT_ADMIN_USERS[0]
   );
@@ -124,6 +124,7 @@ export default function AdminProtectedLayout({
 
   useEffect(() => {
     if (!isLiveSupabase || !supabase) {
+      router.replace("/admin/login");
       return;
     }
 
@@ -164,7 +165,7 @@ export default function AdminProtectedLayout({
         setIsAuthorized(true);
       } catch {
         if (active) {
-          setIsAuthorized(true);
+          router.replace("/admin/login");
         }
       }
     };

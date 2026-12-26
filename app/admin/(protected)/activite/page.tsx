@@ -83,44 +83,7 @@ const STATUS_META: Record<
   },
 };
 
-const INITIAL_MISSIONS: MissionItem[] = [
-  {
-    id: 1,
-    client_name: "Pôle Équestre de Saumur",
-    title: "Grand Prix Pro Elite — Couverture Photo",
-    category: "Concours Équestre",
-    status: "facturee",
-    budget_cents: 145000,
-    deposit_cents: 145000,
-    payment_method: "virement",
-    planned_date: "2026-05-16",
-    notes: "Livraison galerie HD 48h",
-  },
-  {
-    id: 2,
-    client_name: "Haras de Brullemail",
-    title: "Film de présentation & portraits étalons",
-    category: "Reportage Élevage / Haras",
-    status: "en_cours",
-    budget_cents: 180000,
-    deposit_cents: 60000,
-    payment_method: "virement",
-    planned_date: "2026-05-22",
-    notes: "Acompte encaissé, tournage prévu à l'aube",
-  },
-  {
-    id: 3,
-    client_name: "Club Hockey Côte Fleurie",
-    title: "Tournoi Régional — Photo & Reels",
-    category: "Sports Collectifs",
-    status: "prospect",
-    budget_cents: 75000,
-    deposit_cents: 0,
-    payment_method: "cheque",
-    planned_date: "2026-05-29",
-    notes: "Devis envoyé le 12/05",
-  },
-];
+const INITIAL_MISSIONS: MissionItem[] = [];
 
 function applyNetFactor(cents: number): number {
   return Math.round(cents * 0.75);

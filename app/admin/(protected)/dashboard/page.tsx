@@ -15,7 +15,6 @@ import {
   X,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-import { DEFAULT_PROJECTS } from "@/lib/data/editorial";
 import { deleteMediaFromStorage, getMediaUrl } from "@/lib/storage";
 import { purgeCache } from "@/app/actions/revalidate";
 import { recordAdminActivity } from "@/app/actions/auditLog";
@@ -58,7 +57,7 @@ export default function AdminDashboardPage() {
     const init = async () => {
       if (!isSupabaseConfigured() || !supabase) {
         if (active) {
-          setProjects(DEFAULT_PROJECTS);
+          setProjects([]);
           setIsLoading(false);
         }
         return;
@@ -66,9 +65,8 @@ export default function AdminDashboardPage() {
       const { data, error } = await supabase
         .from("projects")
         .select(
-          "*, discipline:discipline_id(id, name, slug), project_media(id, storage_path)"
+          "*, discipline:category_id(id, name, slug)"
         )
-        .eq("user_id", process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID)
         .order("display_order", { ascending: true })
         .order("created_at", { ascending: false });
 

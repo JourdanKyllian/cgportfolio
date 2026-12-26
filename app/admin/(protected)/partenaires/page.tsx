@@ -72,7 +72,6 @@ export default function AdminPartenairesPage() {
     const { data } = await supabase
       .from("partners")
       .select("*")
-      .eq("user_id", process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID)
       .order("display_order", { ascending: true });
 
     if (data) setPartners(data as PartnerItem[]);
@@ -89,7 +88,6 @@ export default function AdminPartenairesPage() {
       const { data } = await supabase
         .from("partners")
         .select("*")
-        .eq("user_id", process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID)
         .order("display_order", { ascending: true });
 
       if (!active) return;
@@ -224,7 +222,8 @@ export default function AdminPartenairesPage() {
       return;
     }
 
-    const userId = process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID;
+    const { data: authData } = await supabase.auth.getUser();
+    const userId = authData.user?.id;
     if (!userId) return;
 
     const payload = {

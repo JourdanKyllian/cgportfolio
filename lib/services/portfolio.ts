@@ -1,11 +1,5 @@
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import {
-  DEFAULT_DISCIPLINES,
-  DEFAULT_PARTNERS,
-  DEFAULT_PROJECTS,
-  DEFAULT_SERVICES,
-  DEFAULT_SITE_SETTINGS,
-} from "@/lib/data/editorial";
+import { DEFAULT_SITE_SETTINGS } from "@/lib/data/editorial";
 import type {
   Discipline,
   PartnerItem,
@@ -14,131 +8,94 @@ import type {
   SiteSettings,
 } from "@/types";
 
-const PORTFOLIO_USER_ID = process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID?.trim();
-
 export async function getPublicDisciplines(): Promise<Discipline[]> {
-  if (!isSupabaseConfigured() || !supabase || !PORTFOLIO_USER_ID) {
-    return DEFAULT_DISCIPLINES;
+  if (!isSupabaseConfigured() || !supabase) {
+    return [];
   }
 
   try {
     const { data, error } = await supabase
-      .from("disciplines")
+      .from("categories")
       .select("id, user_id, name, slug, display_order, created_at")
-      .eq("user_id", PORTFOLIO_USER_ID)
       .order("display_order", { ascending: true })
       .order("name", { ascending: true });
 
-    if (error || !data || data.length === 0) return DEFAULT_DISCIPLINES;
+    if (error || !data) return [];
     return data as Discipline[];
   } catch {
-    return DEFAULT_DISCIPLINES;
+    return [];
   }
 }
 
 export async function getPublicProjects(): Promise<Project[]> {
-  if (!isSupabaseConfigured() || !supabase || !PORTFOLIO_USER_ID) {
-    return DEFAULT_PROJECTS;
+  if (!isSupabaseConfigured() || !supabase) {
+    return [];
   }
 
   try {
     const { data, error } = await supabase
       .from("projects")
       .select(
-        "*, discipline:discipline_id(id, name, slug), project_media(id, project_id, media_type, storage_path, public_url, caption, alt_text, ordre)"
+        "*, discipline:category_id(id, name, slug), project_sections(id, title, description, youtube_url, display_order, project_media(id, media_type, storage_path, public_url, caption, alt_text, display_order))"
       )
-      .eq("user_id", PORTFOLIO_USER_ID)
       .eq("is_published", true)
       .order("display_order", { ascending: true })
       .order("created_at", { ascending: false });
 
-    if (error || !data || data.length === 0) return DEFAULT_PROJECTS;
-
-    return (data as Project[]).map((project) => ({
-      ...project,
-      project_media: [...(project.project_media ?? [])].sort(
-        (a, b) => a.ordre - b.ordre
-      ),
-    }));
+    if (error || !data) return [];
+    return data as unknown as Project[];
   } catch {
-    return DEFAULT_PROJECTS;
+    return [];
   }
 }
 
 export async function getPublicProjectBySlug(slug: string): Promise<Project | null> {
-  if (!isSupabaseConfigured() || !supabase || !PORTFOLIO_USER_ID) {
-    return DEFAULT_PROJECTS.find((p) => p.slug === slug) ?? null;
+  if (!isSupabaseConfigured() || !supabase) {
+    return null;
   }
 
   try {
     const { data, error } = await supabase
       .from("projects")
       .select(
-        "*, discipline:discipline_id(id, name, slug), project_media(id, project_id, media_type, storage_path, public_url, caption, alt_text, ordre)"
+        "*, discipline:category_id(id, name, slug), project_sections(id, title, description, youtube_url, display_order, project_media(id, media_type, storage_path, public_url, caption, alt_text, display_order))"
       )
-      .eq("user_id", PORTFOLIO_USER_ID)
       .eq("slug", slug)
       .eq("is_published", true)
-      .single();
+      .maybeSingle();
 
-    if (error || !data) {
-      return DEFAULT_PROJECTS.find((p) => p.slug === slug) ?? null;
-    }
-
-    const project = data as Project;
-    return {
-      ...project,
-      project_media: [...(project.project_media ?? [])].sort(
-        (a, b) => a.ordre - b.ordre
-      ),
-    };
+    if (error || !data) return null;
+    return data as unknown as Project;
   } catch {
-    return DEFAULT_PROJECTS.find((p) => p.slug === slug) ?? null;
+    return null;
   }
 }
 
 export async function getPublicServices(): Promise<ServiceItem[]> {
-  if (!isSupabaseConfigured() || !supabase || !PORTFOLIO_USER_ID) {
-    return DEFAULT_SERVICES;
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from("services")
-      .select("*")
-      .eq("user_id", PORTFOLIO_USER_ID)
-      .eq("is_active", true)
-      .order("display_order", { ascending: true });
-
-    if (error || !data || data.length === 0) return DEFAULT_SERVICES;
-    return data as ServiceItem[];
-  } catch {
-    return DEFAULT_SERVICES;
-  }
+  return [];
 }
 
 export async function getPublicPartners(): Promise<PartnerItem[]> {
-  if (!isSupabaseConfigured() || !supabase || !PORTFOLIO_USER_ID) {
-    return DEFAULT_PARTNERS;
+  if (!isSupabaseConfigured() || !supabase) {
+    return [];
   }
 
   try {
     const { data, error } = await supabase
       .from("partners")
       .select("*")
-      .eq("user_id", PORTFOLIO_USER_ID)
       .eq("is_visible", true)
       .order("display_order", { ascending: true });
 
-    if (error || !data) return DEFAULT_PARTNERS;
+    if (error || !data) return [];
     return data as PartnerItem[];
   } catch {
-    return DEFAULT_PARTNERS;
+    return [];
   }
 }
 
 export async function getPublicSiteSettings(): Promise<SiteSettings> {
-  if (!isSupabaseConfigured() || !supabase || !PORTFOLIO_USER_ID) {
+  if (!isSupabaseConfigured() || !supabase) {
     return DEFAULT_SITE_SETTINGS;
   }
 
@@ -146,8 +103,8 @@ export async function getPublicSiteSettings(): Promise<SiteSettings> {
     const { data, error } = await supabase
       .from("site_settings")
       .select("*")
-      .eq("user_id", PORTFOLIO_USER_ID)
-      .single();
+      .limit(1)
+      .maybeSingle();
 
     if (error || !data) return DEFAULT_SITE_SETTINGS;
     return { ...DEFAULT_SITE_SETTINGS, ...(data as Partial<SiteSettings>) };

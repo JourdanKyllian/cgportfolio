@@ -10,6 +10,10 @@ import { Logo } from "@/components/Logo";
 
 const COOLDOWN_STEPS_SECONDS = [1, 3, 5, 10, 15, 30];
 
+/**
+ * Page de connexion d'administration — calquée sur Zénith Production.
+ * Authentification Supabase stricte (Email / Mot de passe), zéro bypass.
+ */
 export default function AdminLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -19,9 +23,11 @@ export default function AdminLoginPage() {
     Boolean(isSupabaseConfigured() && supabase)
   );
   const [isLoading, setIsLoading] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -29,20 +35,25 @@ export default function AdminLoginPage() {
       return;
     }
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!active) return;
-      if (session) {
-        void fetch("/api/admin/session", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ access_token: session.access_token }),
-        }).finally(() => {
-          if (active) router.replace("/admin/dashboard");
-        });
-        return;
-      }
-      setIsCheckingSession(false);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) => {
+        if (!active) return;
+        if (session?.access_token) {
+          void fetch("/api/admin/session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ access_token: session.access_token }),
+          }).finally(() => {
+            if (active) router.replace("/admin/dashboard");
+          });
+          return;
+        }
+        setIsCheckingSession(false);
+      })
+      .catch(() => {
+        if (active) setIsCheckingSession(false);
+      });
 
     return () => {
       active = false;
@@ -59,19 +70,26 @@ export default function AdminLoginPage() {
     e.preventDefault();
     if (cooldownSeconds > 0) return;
 
-    // Mode frontend / aperçu : connexion directe vers le dashboard
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
     if (!isSupabaseConfigured() || !supabase) {
-      setIsLoading(true);
-      router.push("/admin/dashboard");
+      setErrorMessage(
+        "Authentification Supabase non configurée sur cet environnement (ajoutez NEXT_PUBLIC_SUPABASE_URL et NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY dans les Build variables)."
+      );
+      return;
+    }
+
+    if (!email.trim() || !password) {
+      setErrorMessage("Veuillez renseigner votre adresse e-mail et votre mot de passe.");
       return;
     }
 
     setIsLoading(true);
-    setErrorMessage(null);
 
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       });
 
@@ -88,16 +106,58 @@ export default function AdminLoginPage() {
         return;
       }
 
-      await fetch("/api/admin/session", {
+      const sessionRes = await fetch("/api/admin/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ access_token: data.session.access_token }),
       });
 
+      if (!sessionRes.ok) {
+        await supabase.auth.signOut();
+        setErrorMessage("Ce compte n'est pas actif ou l'accès a été refusé.");
+        setIsLoading(false);
+        return;
+      }
+
       router.push("/admin/dashboard");
     } catch {
       setErrorMessage("Une erreur est survenue lors de la connexion.");
       setIsLoading(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    if (!isSupabaseConfigured() || !supabase) {
+      setErrorMessage("Supabase n'est pas configuré sur cet environnement.");
+      return;
+    }
+
+    if (!email.trim()) {
+      setErrorMessage("Renseignez d'abord votre adresse e-mail ci-dessus.");
+      return;
+    }
+
+    setIsResetting(true);
+    try {
+      const redirectTo = `${window.location.origin}/admin/login`;
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        email.trim(),
+        { redirectTo }
+      );
+      if (error) {
+        setErrorMessage(
+          "Impossible d'envoyer le lien de réinitialisation pour le moment."
+        );
+        return;
+      }
+      setSuccessMessage(
+        "Si ce compte existe, un e-mail de réinitialisation vient d'être envoyé."
+      );
+    } finally {
+      setIsResetting(false);
     }
   };
 
@@ -111,12 +171,13 @@ export default function AdminLoginPage() {
 
   return (
     <div className="grid min-h-screen bg-cg-swan lg:grid-cols-12">
-      {/* Panneau gauche : Visuel éditorial N&B + identité Royale Blue */}
+      {/* Panneau gauche : Image éditoriale */}
       <div className="relative hidden flex-col justify-between overflow-hidden bg-cg-royale p-12 text-cg-white lg:col-span-6 lg:flex">
         <img
           src={getMediaUrl("/images/hero-poster.jpg")}
-          alt="Cavalier en concours — CG Audiovisuel"
-          className="absolute inset-0 h-full w-full object-cover opacity-30 grayscale contrast-125"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover opacity-35 grayscale"
         />
         <div
           aria-hidden="true"
@@ -167,14 +228,18 @@ export default function AdminLoginPage() {
             Accéder à l&apos;administration
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-cg-muted">
-            {isSupabaseConfigured()
-              ? "Renseignez vos identifiants pour gérer vos contenus."
-              : "Mode aperçu frontend actif : cliquez sur « Se connecter » pour accéder directement au dashboard."}
+            Renseignez vos identifiants pour gérer vos contenus.
           </p>
 
           {errorMessage && (
             <div className="mt-5 border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-800">
               {errorMessage}
+            </div>
+          )}
+
+          {successMessage && (
+            <div className="mt-5 border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+              {successMessage}
             </div>
           )}
 
@@ -192,7 +257,7 @@ export default function AdminLoginPage() {
                   id="admin-email"
                   type="email"
                   autoComplete="email"
-                  required={isSupabaseConfigured()}
+                  required
                   placeholder="E-mail"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -202,19 +267,29 @@ export default function AdminLoginPage() {
             </div>
 
             <div>
-              <label
-                htmlFor="admin-password"
-                className="block text-[11px] font-semibold tracking-[0.14em] text-cg-ink uppercase"
-              >
-                Mot de passe
-              </label>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="admin-password"
+                  className="block text-[11px] font-semibold tracking-[0.14em] text-cg-ink uppercase"
+                >
+                  Mot de passe
+                </label>
+                <button
+                  type="button"
+                  disabled={isResetting}
+                  onClick={() => void handleResetPassword()}
+                  className="cursor-pointer text-[11px] font-medium text-cg-royale hover:underline disabled:opacity-50"
+                >
+                  {isResetting ? "Envoi…" : "Mot de passe oublié ?"}
+                </button>
+              </div>
               <div className="relative mt-2">
                 <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-cg-muted" />
                 <input
                   id="admin-password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
-                  required={isSupabaseConfigured()}
+                  required
                   placeholder="Mot de passe"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -238,7 +313,7 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={isLoading || cooldownSeconds > 0}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 bg-cg-royale px-6 text-xs font-semibold tracking-[0.14em] text-cg-white uppercase transition-colors hover:bg-cg-sapphire disabled:opacity-60"
+              className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 bg-cg-royale px-6 text-xs font-semibold tracking-[0.14em] text-cg-white uppercase transition-colors hover:bg-cg-sapphire disabled:opacity-60"
             >
               {cooldownSeconds > 0
                 ? `Patienter ${cooldownSeconds}s`

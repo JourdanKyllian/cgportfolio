@@ -32,38 +32,7 @@ const STATUS_META: Record<GiftCardStatus, { label: string; cls: string }> = {
   cancelled: { label: "Annulée", cls: "border-red-200 bg-red-50 text-red-700" },
 };
 
-const INITIAL_CARDS: GiftCardItem[] = [
-  {
-    id: 1,
-    code: "#0001",
-    status: "active",
-    amount_cents: 15000,
-    buyer_name: "Sophie Martin",
-    recipient_name: "Marine Delacroix",
-    used_for: "",
-    sold_at: "12 Mai 2026",
-  },
-  {
-    id: 2,
-    code: "#0002",
-    status: "used",
-    amount_cents: 25000,
-    buyer_name: "Écurie des Sources",
-    recipient_name: "Lucas Bernard",
-    used_for: "Séance Portrait Couple & Cheval",
-    sold_at: "02 Avr 2026",
-  },
-  {
-    id: 3,
-    code: "#0003",
-    status: "stock",
-    amount_cents: 0,
-    buyer_name: "",
-    recipient_name: "",
-    used_for: "",
-    sold_at: "—",
-  },
-];
+const INITIAL_CARDS: GiftCardItem[] = [];
 
 function formatEuros(cents: number): string {
   return `${(cents / 100).toLocaleString("fr-FR", {

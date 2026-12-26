@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Edit3, FolderOpen, Plus, Search, Trash2, X } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-import { DEFAULT_DISCIPLINES } from "@/lib/data/editorial";
 import { purgeCache } from "@/app/actions/revalidate";
 import type { Discipline } from "@/types";
 
@@ -54,9 +53,8 @@ export default function AdminDisciplinesPage() {
   const load = async () => {
     if (!supabase) return;
     const { data } = await supabase
-      .from("disciplines")
+      .from("categories")
       .select("*, projects(id)")
-      .eq("user_id", process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID)
       .order("display_order", { ascending: true })
       .order("name", { ascending: true });
 
@@ -69,15 +67,14 @@ export default function AdminDisciplinesPage() {
     const init = async () => {
       if (!isSupabaseConfigured() || !supabase) {
         if (active) {
-          setDisciplines(DEFAULT_DISCIPLINES);
+          setDisciplines([]);
           setIsLoading(false);
         }
         return;
       }
       const { data } = await supabase
-        .from("disciplines")
+        .from("categories")
         .select("*, projects(id)")
-        .eq("user_id", process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID)
         .order("display_order", { ascending: true })
         .order("name", { ascending: true });
 
@@ -223,12 +220,13 @@ export default function AdminDisciplinesPage() {
       return;
     }
 
-    const userId = process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID;
+    const { data: authData } = await supabase.auth.getUser();
+    const userId = authData.user?.id;
     if (!userId) return;
 
     if (editingId) {
       const { error } = await supabase
-        .from("disciplines")
+        .from("categories")
         .update({ name: trimmedName, slug: finalSlug })
         .eq("id", editingId);
       if (error) {
@@ -237,7 +235,7 @@ export default function AdminDisciplinesPage() {
       }
       setFeedback({ text: "Catégorie mise à jour.", type: "success" });
     } else {
-      const { error } = await supabase.from("disciplines").insert([
+      const { error } = await supabase.from("categories").insert([
         {
           user_id: userId,
           name: trimmedName,

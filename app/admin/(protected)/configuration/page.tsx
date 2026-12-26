@@ -71,20 +71,20 @@ export default function AdminConfigurationPage() {
       const { data } = await supabase
         .from("site_settings")
         .select("*")
-        .eq("user_id", process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID)
-        .single();
+        .limit(1)
+        .maybeSingle();
 
       if (data) {
-        if (data.hero_mode === "video" && data.hero_video_url) {
-          setHeroMediaUrl(data.hero_video_url);
+        if (data.hero_media_type === "video" && data.hero_media_url) {
+          setHeroMediaUrl(data.hero_media_url);
           setHeroMediaKind("video");
-        } else if (data.hero_image_url) {
-          setHeroMediaUrl(data.hero_image_url);
+        } else if (data.hero_media_url) {
+          setHeroMediaUrl(data.hero_media_url);
           setHeroMediaKind("image");
         }
-        setContactEmail(data.contact_email || DEFAULT_SITE_SETTINGS.contact_email);
-        setPhone(data.phone || DEFAULT_SITE_SETTINGS.phone);
-        setLocationLabel(data.location_label || DEFAULT_SITE_SETTINGS.location_label);
+        setContactEmail(data.contact_email || "");
+        setPhone(data.phone || "");
+        setLocationLabel(data.location_label || "");
         if (data.social_links && typeof data.social_links === "object") {
           setSocialLinks(data.social_links as Record<string, string>);
         }
@@ -126,7 +126,8 @@ export default function AdminConfigurationPage() {
       return;
     }
 
-    const userId = process.env.NEXT_PUBLIC_PORTFOLIO_USER_ID;
+    const { data: authData } = await supabase.auth.getUser();
+    const userId = authData.user?.id;
     if (!userId) return;
 
     setIsSaving(true);
@@ -134,11 +135,8 @@ export default function AdminConfigurationPage() {
 
     const { error } = await supabase.from("site_settings").upsert({
       user_id: userId,
-      hero_mode: heroIsVideo ? "video" : "image",
-      hero_image_url: heroIsVideo
-        ? DEFAULT_SITE_SETTINGS.hero_image_url
-        : heroMediaUrl.trim(),
-      hero_video_url: heroIsVideo ? heroMediaUrl.trim() : "",
+      hero_media_type: heroIsVideo ? "video" : "image",
+      hero_media_url: heroMediaUrl.trim(),
       contact_email: contactEmail.trim(),
       phone: phone.trim(),
       location_label: locationLabel.trim(),

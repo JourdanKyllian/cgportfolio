@@ -34,73 +34,7 @@ interface ClientProfile {
   to_recontact: boolean;
 }
 
-const INITIAL_CLIENTS: ClientProfile[] = [
-  {
-    id: 1,
-    name: "Haras de Brullemail",
-    company: "Élevage & Étalons",
-    email: "contact@haras-brullemail.fr",
-    phone: "+33 6 42 18 90 12",
-    siret: "842 190 432 00018",
-    address: "Orne, Normandie",
-    instagram: "@haras.brullemail",
-    photo_url: "/images/portrait-elevage.jpg",
-    notes: "Intéressé par un film annuel des étalons au printemps.",
-    to_recontact: true,
-  },
-  {
-    id: 2,
-    name: "Pôle Équestre de Saumur",
-    company: "Concours Pro Elite",
-    email: "evenements@saumur-equestre.fr",
-    phone: "+33 2 41 50 00 00",
-    siret: "410 923 118 00024",
-    address: "Saumur (49)",
-    instagram: "@saumur.equestre",
-    photo_url: "/images/cso-saumur.jpg",
-    notes: "Couverture annuelle CSO & Dressage.",
-    to_recontact: false,
-  },
-  {
-    id: 3,
-    name: "Camille Laurent",
-    company: "Cavalière Pro",
-    email: "camille@ecurie-normandie.fr",
-    phone: "+33 6 19 82 44 10",
-    siret: "",
-    address: "Deauville (14)",
-    instagram: "@camille.laurent.cso",
-    photo_url: "/images/dyptique-dressage.jpg",
-    notes: "Dossier sponsors & portraits sur la plage.",
-    to_recontact: false,
-  },
-  {
-    id: 4,
-    name: "Club Hockey Côte Fleurie",
-    company: "Association Sportive",
-    email: "bureau@hockey-cotefleurie.fr",
-    phone: "+33 6 77 88 99 00",
-    siret: "",
-    address: "Caen / Cabourg",
-    instagram: "@hockey.cotefleurie",
-    photo_url: "",
-    notes: "Media Day prévu pour la rentrée.",
-    to_recontact: true,
-  },
-  {
-    id: 5,
-    name: "Domaine de la Côte",
-    company: "Particulier — Mariage",
-    email: "elodie.thomas@gmail.com",
-    phone: "+33 6 55 12 39 84",
-    siret: "",
-    address: "Honfleur (14)",
-    instagram: "",
-    photo_url: "/images/edition-plage.jpg",
-    notes: "Reportage photo & film mariage en septembre.",
-    to_recontact: false,
-  },
-];
+const INITIAL_CLIENTS: ClientProfile[] = [];
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
