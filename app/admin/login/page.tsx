@@ -12,8 +12,8 @@ const COOLDOWN_STEPS_SECONDS = [1, 3, 5, 10, 15, 30];
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("studio@cgaudiovisuel.fr");
-  const [password, setPassword] = useState("••••••••••••");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isCheckingSession, setIsCheckingSession] = useState(() =>
     Boolean(isSupabaseConfigured() && supabase)
@@ -191,9 +191,12 @@ export default function AdminLoginPage() {
                 <input
                   id="admin-email"
                   type="email"
+                  autoComplete="email"
+                  required={isSupabaseConfigured()}
+                  placeholder="E-mail"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="h-11 w-full border border-cg-shellstone bg-cg-swan/40 pr-4 pl-10 text-sm text-cg-ink focus:border-cg-royale focus:bg-cg-white focus:outline-none"
+                  className="h-11 w-full border border-cg-shellstone bg-cg-swan/40 pr-4 pl-10 text-sm text-cg-ink placeholder:text-cg-muted/70 focus:border-cg-royale focus:bg-cg-white focus:outline-none"
                 />
               </div>
             </div>
@@ -210,15 +213,18 @@ export default function AdminLoginPage() {
                 <input
                   id="admin-password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required={isSupabaseConfigured()}
+                  placeholder="Mot de passe"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="h-11 w-full border border-cg-shellstone bg-cg-swan/40 pr-10 pl-10 text-sm text-cg-ink focus:border-cg-royale focus:bg-cg-white focus:outline-none"
+                  className="h-11 w-full border border-cg-shellstone bg-cg-swan/40 pr-10 pl-10 text-sm text-cg-ink placeholder:text-cg-muted/70 focus:border-cg-royale focus:bg-cg-white focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((p) => !p)}
                   aria-label={showPassword ? "Masquer" : "Afficher"}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-cg-muted hover:text-cg-black"
+                  className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-cg-muted hover:text-cg-black"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" />
