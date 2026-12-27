@@ -5,12 +5,16 @@ import {
   R2_BYTES_PER_GB,
   R2_FREE_TIER_BYTES,
   R2_PRICE_PER_GB_EUR,
+  R2_PRICE_PER_GB_USD_2027,
+  R2_PRICE_PER_GB_USD_LEGACY,
   R2_SETTINGS_UPDATED_EVENT,
   R2_SOFT_CAP_BYTES,
   checkR2UploadAllowed,
   computeEffectiveR2CapBytes,
   computeMonthlyBudgetEurFromGb,
+  computeR2PricePerGbEur,
   computeTotalGbFromBudgetEur,
+  getR2PricePerGbUsd,
   readAllowR2Overage,
   readR2BudgetEur,
   writeAllowR2Overage,
@@ -171,5 +175,34 @@ describe("r2Quota", () => {
       vi.fn().mockRejectedValue(new Error("Network offline"))
     );
     expect(await checkR2UploadAllowed(1024)).toEqual({ allowed: true });
+  });
+
+  it("bascule automatiquement le tarif USD officiel le 1er janvier 2027", () => {
+    expect(getR2PricePerGbUsd(new Date("2026-12-31T23:59:59Z"))).toBe(
+      R2_PRICE_PER_GB_USD_LEGACY
+    );
+    expect(getR2PricePerGbUsd(new Date("2027-01-01T00:00:00Z"))).toBe(
+      R2_PRICE_PER_GB_USD_2027
+    );
+    expect(computeR2PricePerGbEur(0.015, 0.92)).toBe(0.0138);
+    expect(computeR2PricePerGbEur(0.0185, 0.92)).toBe(0.017);
+  });
+
+  it("recalcule dynamiquement budget et capacité avec un tarif personnalisé", () => {
+    const eur2027 = computeR2PricePerGbEur(0.0185, 0.92);
+    const budgetBefore = computeMonthlyBudgetEurFromGb(500, 0.0138);
+    const budgetAfter = computeMonthlyBudgetEurFromGb(500, eur2027);
+    expect(budgetAfter).toBeGreaterThan(budgetBefore);
+    expect(
+      computeEffectiveR2CapBytes(
+        { allowOverage: true, monthlyBudgetEur: 10 },
+        eur2027
+      )
+    ).toBeLessThan(
+      computeEffectiveR2CapBytes(
+        { allowOverage: true, monthlyBudgetEur: 10 },
+        0.0138
+      )
+    );
   });
 });

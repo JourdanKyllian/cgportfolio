@@ -20,12 +20,14 @@ import {
 } from "@/components/admin/AdminUsersManager";
 import { useAdminSession } from "@/components/admin/AdminSessionContext";
 import {
+  DEFAULT_USD_TO_EUR_RATE,
   R2_BYTES_PER_GB,
   R2_FREE_TIER_BYTES,
   R2_PRICE_PER_GB_EUR,
   computeEffectiveR2CapBytes,
   computeMonthlyBudgetEurFromGb,
   computeTotalGbFromBudgetEur,
+  getR2PricePerGbUsd,
   readAllowR2Overage,
   readR2BudgetEur,
   writeAllowR2Overage,
@@ -95,8 +97,25 @@ export default function AdminReglagesPage() {
   const [gbDraft, setGbDraft] = useState("9,99");
 
   const [usedBytes, setUsedBytes] = useState(0);
+  const [livePricing, setLivePricing] = useState<{
+    pricePerGbEur: number;
+    pricePerGbUsd: number;
+    usdToEurRate: number;
+    isLiveFx: boolean;
+    nextPriceUsd: number | null;
+    nextEffectiveDate: string | null;
+  }>({
+    pricePerGbEur: R2_PRICE_PER_GB_EUR,
+    pricePerGbUsd: getR2PricePerGbUsd(),
+    usdToEurRate: DEFAULT_USD_TO_EUR_RATE,
+    isLiveFx: false,
+    nextPriceUsd: null,
+    nextEffectiveDate: null,
+  });
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  const activePricePerGbEur = livePricing.pricePerGbEur;
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -126,6 +145,33 @@ export default function AdminReglagesPage() {
           setUsedBytes(data.usedBytes);
         }
       })
+      .catch(() => null);
+
+    void fetch("/api/admin/r2-pricing")
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            pricePerGbEur?: number;
+            pricePerGbUsd?: number;
+            usdToEurRate?: number;
+            isLiveFx?: boolean;
+            nextPriceUsd?: number | null;
+            nextEffectiveDate?: string | null;
+          } | null
+        ) => {
+          if (data && typeof data.pricePerGbEur === "number") {
+            setLivePricing({
+              pricePerGbEur: data.pricePerGbEur,
+              pricePerGbUsd: data.pricePerGbUsd ?? getR2PricePerGbUsd(),
+              usdToEurRate: data.usdToEurRate ?? DEFAULT_USD_TO_EUR_RATE,
+              isLiveFx: Boolean(data.isLiveFx),
+              nextPriceUsd: data.nextPriceUsd ?? null,
+              nextEffectiveDate: data.nextEffectiveDate ?? null,
+            });
+          }
+        }
+      )
       .catch(() => null);
 
     return () => clearTimeout(timer);
@@ -160,7 +206,10 @@ export default function AdminReglagesPage() {
       return;
     }
 
-    const computedGb = computeTotalGbFromBudgetEur(safeBudget);
+    const computedGb = computeTotalGbFromBudgetEur(
+      safeBudget,
+      activePricePerGbEur
+    );
     setAllowOverage(true);
     setMonthlyBudgetEur(safeBudget);
     setTargetGb(computedGb);
@@ -182,7 +231,10 @@ export default function AdminReglagesPage() {
       return;
     }
 
-    const neededBudget = computeMonthlyBudgetEurFromGb(safeGb);
+    const neededBudget = computeMonthlyBudgetEurFromGb(
+      safeGb,
+      activePricePerGbEur
+    );
     setAllowOverage(true);
     setTargetGb(safeGb);
     setMonthlyBudgetEur(neededBudget);
@@ -232,10 +284,13 @@ export default function AdminReglagesPage() {
     allowOverage !== saved.allowOverage ||
     Math.abs(monthlyBudgetEur - saved.monthlyBudgetEur) >= 0.01;
 
-  const effectiveCapBytes = computeEffectiveR2CapBytes({
-    allowOverage,
-    monthlyBudgetEur,
-  });
+  const effectiveCapBytes = computeEffectiveR2CapBytes(
+    {
+      allowOverage,
+      monthlyBudgetEur,
+    },
+    activePricePerGbEur
+  );
   const effectiveCapGb = effectiveCapBytes / R2_BYTES_PER_GB;
   const usedPercent = Math.min(
     100,
@@ -355,8 +410,16 @@ export default function AdminReglagesPage() {
                 <p className="text-xs text-cg-muted">
                   Déplacez le budget <strong>ou</strong> le stockage voulu :
                   l&apos;autre se calcule automatiquement (10 Go gratuits +{" "}
-                  {R2_PRICE_PER_GB_EUR.toFixed(3).replace(".", ",")} €/Go/mois,
-                  marge 5 %).
+                  {activePricePerGbEur.toFixed(4).replace(".", ",")} €/Go/mois
+                  {" "}soit {String(livePricing.pricePerGbUsd).replace(".", ",")}{" "}
+                  ${livePricing.isLiveFx ? ", taux BCE en direct" : ""}, marge 5 %).
+                  {livePricing.nextPriceUsd && (
+                    <span className="ml-1 font-medium text-amber-800">
+                      Bascule auto à{" "}
+                      {String(livePricing.nextPriceUsd).replace(".", ",")}{" "}
+                      $/Go le 1er janv. 2027.
+                    </span>
+                  )}
                 </p>
               </div>
             </div>

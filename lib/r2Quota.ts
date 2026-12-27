@@ -5,7 +5,36 @@
 export const R2_BYTES_PER_GB = 1_000_000_000;
 export const R2_FREE_TIER_BYTES = 10 * R2_BYTES_PER_GB; // 10 Go gratuits (SI)
 export const R2_SOFT_CAP_BYTES = 9_990_000_000; // 9,99 Go (marge stricte de 10 Mo avant 10 Go)
-/** Tarif estimatif Cloudflare R2 au-delà des 10 Go gratuits (~0,015 $/Go ≈ 0,014 €/Go/mois). */
+/**
+ * Grille tarifaire officielle Cloudflare R2 Standard (stockage au-delà de 10 Go gratuits) :
+ * - jusqu'au 31/12/2026 (ou 15/03/2027 pour les abonnements existants) : 0,015 $/Go-mois
+ * - à partir du 01/01/2027 (nouveaux abonnements) : 0,0185 $/Go-mois
+ */
+export const R2_PRICE_PER_GB_USD_LEGACY = 0.015;
+export const R2_PRICE_PER_GB_USD_2027 = 0.0185;
+export const R2_PRICE_INCREASE_DATE_ISO = "2027-01-01T00:00:00.000Z";
+export const DEFAULT_USD_TO_EUR_RATE = 0.92;
+
+export function getR2PricePerGbUsd(date: Date = new Date()): number {
+  const cutoff = new Date(R2_PRICE_INCREASE_DATE_ISO).getTime();
+  return date.getTime() >= cutoff
+    ? R2_PRICE_PER_GB_USD_2027
+    : R2_PRICE_PER_GB_USD_LEGACY;
+}
+
+export function computeR2PricePerGbEur(
+  priceUsd: number = getR2PricePerGbUsd(),
+  usdToEurRate: number = DEFAULT_USD_TO_EUR_RATE
+): number {
+  const safeUsd = Number.isFinite(priceUsd) && priceUsd > 0 ? priceUsd : R2_PRICE_PER_GB_USD_LEGACY;
+  const safeRate =
+    Number.isFinite(usdToEurRate) && usdToEurRate > 0
+      ? usdToEurRate
+      : DEFAULT_USD_TO_EUR_RATE;
+  return Math.round(safeUsd * safeRate * 10000) / 10000;
+}
+
+/** Tarif estimatif par défaut Cloudflare R2 au-delà des 10 Go gratuits (en €/Go/mois). */
 export const R2_PRICE_PER_GB_EUR = 0.014;
 
 export const R2_ALLOW_OVERAGE_STORAGE_KEY = "cg_r2_allow_overage";
@@ -18,11 +47,15 @@ export interface R2QuotaSettings {
   readonly monthlyBudgetEur: number;
 }
 
-export function computeEffectiveR2CapBytes(settings: R2QuotaSettings): number {
+export function computeEffectiveR2CapBytes(
+  settings: R2QuotaSettings,
+  pricePerGbEur: number = R2_PRICE_PER_GB_EUR
+): number {
   if (!settings.allowOverage || settings.monthlyBudgetEur <= 0) {
     return R2_SOFT_CAP_BYTES;
   }
-  const extraGb = settings.monthlyBudgetEur / R2_PRICE_PER_GB_EUR;
+  const safePrice = pricePerGbEur > 0 ? pricePerGbEur : R2_PRICE_PER_GB_EUR;
+  const extraGb = settings.monthlyBudgetEur / safePrice;
   // Marge de sécurité de 5 % sur la capacité payante estimée
   const safeExtraBytes = Math.floor(extraGb * 0.95 * R2_BYTES_PER_GB);
   return R2_FREE_TIER_BYTES + safeExtraBytes;
@@ -32,19 +65,27 @@ export function computeEffectiveR2CapBytes(settings: R2QuotaSettings): number {
  * Calcule le budget mensuel estimé (€/mois) nécessaire pour stocker `totalGb` Go
  * sur Cloudflare R2 (10 Go gratuits + marge de sécurité de 5 % incluse).
  */
-export function computeMonthlyBudgetEurFromGb(totalGb: number): number {
+export function computeMonthlyBudgetEurFromGb(
+  totalGb: number,
+  pricePerGbEur: number = R2_PRICE_PER_GB_EUR
+): number {
   if (!Number.isFinite(totalGb) || totalGb <= 10) return 0;
+  const safePrice = pricePerGbEur > 0 ? pricePerGbEur : R2_PRICE_PER_GB_EUR;
   const extraGb = totalGb - 10;
-  const rawCost = (extraGb / 0.95) * R2_PRICE_PER_GB_EUR;
+  const rawCost = (extraGb / 0.95) * safePrice;
   return Math.round(rawCost * 100) / 100;
 }
 
 /**
  * Calcule la capacité totale estimée (Go) obtenue pour un budget mensuel donné (€/mois).
  */
-export function computeTotalGbFromBudgetEur(budgetEur: number): number {
+export function computeTotalGbFromBudgetEur(
+  budgetEur: number,
+  pricePerGbEur: number = R2_PRICE_PER_GB_EUR
+): number {
   if (!Number.isFinite(budgetEur) || budgetEur <= 0) return 9.99;
-  const extraGb = (budgetEur / R2_PRICE_PER_GB_EUR) * 0.95;
+  const safePrice = pricePerGbEur > 0 ? pricePerGbEur : R2_PRICE_PER_GB_EUR;
+  const extraGb = (budgetEur / safePrice) * 0.95;
   return Math.round((10 + extraGb) * 10) / 10;
 }
 
