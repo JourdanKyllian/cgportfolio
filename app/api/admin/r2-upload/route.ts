@@ -9,13 +9,15 @@ import {
 } from "@/lib/r2Usage";
 import { requireAdminSession } from "@/lib/serverPermissions";
 
+// Photos uniquement (toutes les vidéos passent par YouTube, zéro RAW/MP4/WebM sur R2).
+// Les images sont converties en WebP dans le navigateur avant l'envoi.
 const ALLOWED_MIME_TYPES = new Set([
   "image/webp",
   "image/jpeg",
   "image/png",
   "image/avif",
-  "video/webm",
-  "video/mp4",
+  "image/heic",
+  "image/heif",
 ]);
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024; // 25 Mo max par fichier

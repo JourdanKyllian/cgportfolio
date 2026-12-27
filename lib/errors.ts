@@ -84,7 +84,8 @@ export const ERROR_MESSAGES: Readonly<Record<AppErrorCode, string>> = {
   FORM_CAPTCHA_FAILED: "Vérification anti-robot échouée. Veuillez réessayer.",
 
   // Upload & R2
-  UPLOAD_INVALID_TYPE: "Format de fichier non pris en charge.",
+  UPLOAD_INVALID_TYPE:
+    "Format non autorisé : seules les photos (WebP, JPEG, PNG, AVIF, HEIC) sont acceptées (vidéos via YouTube).",
   UPLOAD_TOO_LARGE: "Le fichier est trop volumineux.",
   UPLOAD_QUOTA_EXCEEDED:
     "Quota de stockage Cloudflare R2 atteint. Transfert annulé.",
