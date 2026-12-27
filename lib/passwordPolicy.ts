@@ -42,8 +42,8 @@ function hasWeakPattern(password: string): boolean {
     return true;
   }
 
-  // Même caractère répété 4 fois de suite (ex : aaaa, 1111)
-  if (/(.)\1{3,}/.test(password)) {
+  // Même caractère répété 4 fois de suite (ex : aaaa, Aaaa, 1111)
+  if (/(.)\1{3,}/.test(lower)) {
     return true;
   }
 

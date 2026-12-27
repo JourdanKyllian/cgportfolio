@@ -10,6 +10,7 @@ import {
   KeyRound,
   Mail,
   Plus,
+  RefreshCw,
   Shield,
   Trash2,
   UserCircle2,
@@ -26,6 +27,12 @@ import {
   type AdminPageId,
   type AdminUserRecord,
 } from "@/lib/permissions";
+import { getErrorByCode } from "@/lib/errors";
+import {
+  evaluatePassword,
+  generateSecurePassword,
+} from "@/lib/passwordPolicy";
+import { FormErrorSlot } from "@/components/ui/FormErrorSlot";
 import { supabase } from "@/lib/supabase";
 import { useAdminSession } from "@/components/admin/AdminSessionContext";
 
@@ -68,8 +75,13 @@ export function AdminProfilePanel() {
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [currentError, setCurrentError] = useState<string | null>(null);
+  const [newError, setNewError] = useState<string | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  const evaluation = evaluatePassword(newPassword);
 
   useEffect(() => {
     if (!feedback) return;
@@ -77,36 +89,27 @@ export function AdminProfilePanel() {
     return () => clearTimeout(t);
   }, [feedback]);
 
-  useEffect(() => {
-    if (!error) return;
-    const t = setTimeout(() => setError(null), 5000);
-    return () => clearTimeout(t);
-  }, [error]);
-
-  const canSubmit =
-    !isSubmitting &&
-    currentPassword.trim().length > 0 &&
-    newPassword.trim().length > 0 &&
-    confirmPassword.trim().length > 0;
+  const handleGeneratePassword = () => {
+    const generated = generateSecurePassword(16);
+    setNewPassword(generated);
+    setConfirmPassword(generated);
+    setShowNew(true);
+    setShowConfirm(true);
+    setNewError(null);
+    setConfirmError(null);
+  };
 
   const handleSaveProfilePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setCurrentError(null);
+    setNewError(null);
+    setConfirmError(null);
+    setFeedback(null);
 
+    // 1. Vérifie d'abord la présence et l'exactitude du mot de passe actuel
     if (!currentPassword.trim()) {
-      setError("Veuillez saisir votre mot de passe actuel.");
-      return;
-    }
-    if (newPassword.trim().length < 8) {
-      setError("Le nouveau mot de passe doit contenir au moins 8 caractères.");
-      return;
-    }
-    if (newPassword === currentPassword) {
-      setError("Le nouveau mot de passe doit être différent de l'actuel.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError("La confirmation ne correspond pas au nouveau mot de passe.");
+      setCurrentError(getErrorByCode("AUTH_CURRENT_PASSWORD_INVALID"));
       return;
     }
 
@@ -118,7 +121,23 @@ export function AdminProfilePanel() {
           password: currentPassword,
         });
         if (checkError) {
-          setError("Le mot de passe actuel est incorrect.");
+          setCurrentError(getErrorByCode("AUTH_CURRENT_PASSWORD_INVALID"));
+          return;
+        }
+
+        // 2. Seulement si le mot de passe actuel est bon : contrôle CNIL du nouveau
+        if (!evaluation.isValid) {
+          setNewError(
+            evaluation.firstError ?? getErrorByCode("AUTH_PASSWORD_WEAK")
+          );
+          return;
+        }
+        if (newPassword === currentPassword) {
+          setNewError(getErrorByCode("AUTH_PASSWORD_SAME"));
+          return;
+        }
+        if (newPassword !== confirmPassword) {
+          setConfirmError(getErrorByCode("AUTH_PASSWORD_MISMATCH"));
           return;
         }
 
@@ -126,7 +145,9 @@ export function AdminProfilePanel() {
           password: newPassword,
         });
         if (updateError) {
-          setError(updateError.message || "Impossible de mettre à jour le mot de passe.");
+          setError(
+            updateError.message || "Impossible de mettre à jour le mot de passe."
+          );
           return;
         }
 
@@ -136,10 +157,26 @@ export function AdminProfilePanel() {
         setShowCurrent(false);
         setShowNew(false);
         setShowConfirm(false);
-        setFeedback("Votre mot de passe a bien été mis à jour.");
+        setFeedback("Votre mot de passe conforme CNIL a bien été mis à jour.");
       } finally {
         setIsSubmitting(false);
       }
+      return;
+    }
+
+    // Mode local (aperçu sans Supabase)
+    if (!evaluation.isValid) {
+      setNewError(
+        evaluation.firstError ?? getErrorByCode("AUTH_PASSWORD_WEAK")
+      );
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setNewError(getErrorByCode("AUTH_PASSWORD_SAME"));
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setConfirmError(getErrorByCode("AUTH_PASSWORD_MISMATCH"));
       return;
     }
 
@@ -150,7 +187,7 @@ export function AdminProfilePanel() {
     setShowNew(false);
     setShowConfirm(false);
     setFeedback(
-      "Mot de passe personnel vérifié (aperçu local sans Supabase)."
+      "Mot de passe conforme CNIL vérifié (aperçu local sans Supabase)."
     );
   };
 
@@ -176,10 +213,19 @@ export function AdminProfilePanel() {
     );
   };
 
+  const strengthColor =
+    evaluation.score === 4
+      ? "bg-emerald-600"
+      : evaluation.score === 3
+        ? "bg-amber-500"
+        : evaluation.score === 2
+          ? "bg-orange-500"
+          : "bg-red-600";
+
   return (
     <div className="mx-auto w-full max-w-4xl flex-1 space-y-4">
       <section className="border border-cg-shellstone bg-cg-white">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-cg-shellstone bg-cg-swan/50 px-5 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-cg-shellstone bg-cg-swan/50 px-5 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center bg-cg-royale text-cg-quicksand">
               <UserCircle2 className="h-5 w-5" />
@@ -210,34 +256,12 @@ export function AdminProfilePanel() {
           </button>
         </div>
 
-        <div className="space-y-4 p-5 sm:p-6">
-          {feedback && (
-            <div className="flex items-center justify-between gap-2 border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-900">
-              <span>{feedback}</span>
-              <button
-                type="button"
-                onClick={() => setFeedback(null)}
-                className="cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
-
-          {error && (
-            <div className="flex items-center justify-between gap-2 border border-red-300 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-800">
-              <span>{error}</span>
-              <button
-                type="button"
-                onClick={() => setError(null)}
-                className="cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
-
-          <form onSubmit={(e) => void handleSaveProfilePassword(e)} className="space-y-4">
+        <div className="space-y-3 p-5 sm:p-6">
+          <form
+            noValidate
+            onSubmit={(e) => void handleSaveProfilePassword(e)}
+            className="space-y-3"
+          >
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label
@@ -246,14 +270,22 @@ export function AdminProfilePanel() {
                 >
                   Mot de passe actuel *
                 </label>
-                <div className="mt-1.5 flex items-center border border-cg-shellstone bg-cg-swan/40 focus-within:border-cg-royale focus-within:bg-cg-white">
+                <div
+                  className={`mt-1.5 flex items-center border bg-cg-swan/40 focus-within:bg-cg-white ${
+                    currentError
+                      ? "border-red-500 bg-red-50/40 focus-within:border-red-600"
+                      : "border-cg-shellstone focus-within:border-cg-royale"
+                  }`}
+                >
                   <input
                     id="profile-current-password"
                     type={showCurrent ? "text" : "password"}
+                    autoComplete="current-password"
                     value={currentPassword}
                     onChange={(e) => {
                       setCurrentPassword(e.target.value);
-                      setError(null);
+                      if (currentError) setCurrentError(null);
+                      if (error) setError(null);
                     }}
                     placeholder="Mot de passe actuel"
                     className="h-10 flex-1 bg-transparent px-3 text-sm focus:outline-none"
@@ -269,6 +301,7 @@ export function AdminProfilePanel() {
                     {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                <FormErrorSlot message={currentError} className="mt-1" />
               </div>
 
               <div>
@@ -278,16 +311,24 @@ export function AdminProfilePanel() {
                 >
                   Nouveau mot de passe *
                 </label>
-                <div className="mt-1.5 flex items-center border border-cg-shellstone bg-cg-swan/40 focus-within:border-cg-royale focus-within:bg-cg-white">
+                <div
+                  className={`mt-1.5 flex items-center border bg-cg-swan/40 focus-within:bg-cg-white ${
+                    newError
+                      ? "border-red-500 bg-red-50/40 focus-within:border-red-600"
+                      : "border-cg-shellstone focus-within:border-cg-royale"
+                  }`}
+                >
                   <input
                     id="profile-new-password"
                     type={showNew ? "text" : "password"}
+                    autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => {
                       setNewPassword(e.target.value);
-                      setError(null);
+                      if (newError) setNewError(null);
+                      if (error) setError(null);
                     }}
-                    placeholder="Minimum 8 caractères"
+                    placeholder="Min. 12 caractères"
                     className="h-10 flex-1 bg-transparent px-3 text-sm focus:outline-none"
                   />
                   <button
@@ -301,6 +342,7 @@ export function AdminProfilePanel() {
                     {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                <FormErrorSlot message={newError} className="mt-1" />
               </div>
 
               <div>
@@ -310,14 +352,22 @@ export function AdminProfilePanel() {
                 >
                   Confirmer le nouveau *
                 </label>
-                <div className="mt-1.5 flex items-center border border-cg-shellstone bg-cg-swan/40 focus-within:border-cg-royale focus-within:bg-cg-white">
+                <div
+                  className={`mt-1.5 flex items-center border bg-cg-swan/40 focus-within:bg-cg-white ${
+                    confirmError
+                      ? "border-red-500 bg-red-50/40 focus-within:border-red-600"
+                      : "border-cg-shellstone focus-within:border-cg-royale"
+                  }`}
+                >
                   <input
                     id="profile-confirm-password"
                     type={showConfirm ? "text" : "password"}
+                    autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => {
                       setConfirmPassword(e.target.value);
-                      setError(null);
+                      if (confirmError) setConfirmError(null);
+                      if (error) setError(null);
                     }}
                     placeholder="Répéter le mot de passe"
                     className="h-10 flex-1 bg-transparent px-3 text-sm focus:outline-none"
@@ -333,22 +383,79 @@ export function AdminProfilePanel() {
                     {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                <FormErrorSlot message={confirmError} className="mt-1" />
               </div>
             </div>
 
+            {/* Aide à la création conforme CNIL / RGPD */}
+            <div className="border border-cg-shellstone bg-cg-swan/35 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[10px] font-semibold tracking-[0.14em] text-cg-royale uppercase">
+                    Conformité CNIL / RGPD
+                  </span>
+                  <div className="flex items-center gap-1" aria-hidden="true">
+                    {[1, 2, 3, 4].map((step) => (
+                      <span
+                        key={step}
+                        className={`h-1.5 w-6 transition-colors ${
+                          evaluation.score >= step
+                            ? strengthColor
+                            : "bg-cg-shellstone"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-[11px] font-medium text-cg-muted">
+                    {evaluation.strengthLabel}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleGeneratePassword}
+                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 border border-cg-shellstone bg-cg-white px-2.5 text-[10px] font-semibold text-cg-royale uppercase transition-colors hover:border-cg-royale hover:bg-cg-royale hover:text-cg-white"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  Générer un mot de passe fort
+                </button>
+              </div>
+
+              <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                {evaluation.rules.map((rule) => (
+                  <li
+                    key={rule.id}
+                    className={`flex items-center gap-1.5 text-[11px] ${
+                      rule.passed
+                        ? "font-medium text-emerald-800"
+                        : "text-cg-muted"
+                    }`}
+                  >
+                    <Check
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        rule.passed ? "text-emerald-600" : "text-cg-shellstone"
+                      }`}
+                    />
+                    <span>{rule.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cg-shellstone/70 pt-3">
-              <p className="text-[11px] text-cg-muted">
-                Pour des raisons de sécurité, votre mot de passe actuel est
-                revérifié par Supabase Auth avant la modification.
-              </p>
+              <div className="min-h-[1.25rem] flex-1">
+                {feedback ? (
+                  <p className="text-xs font-medium text-emerald-800">
+                    {feedback}
+                  </p>
+                ) : (
+                  <FormErrorSlot message={error} />
+                )}
+              </div>
               <button
                 type="submit"
-                disabled={!canSubmit}
-                className={`inline-flex h-9 items-center gap-1.5 px-5 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors ${
-                  canSubmit
-                    ? "cursor-pointer bg-cg-royale text-cg-white hover:bg-cg-sapphire"
-                    : "cursor-not-allowed border border-cg-shellstone bg-cg-swan text-cg-muted"
-                }`}
+                disabled={isSubmitting}
+                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 bg-cg-royale px-5 text-[11px] font-semibold tracking-[0.12em] text-cg-white uppercase transition-colors hover:bg-cg-sapphire disabled:opacity-60"
               >
                 <Check className="h-3.5 w-3.5" />
                 {isSubmitting ? "Vérification…" : "Mettre à jour"}
@@ -515,9 +622,12 @@ export function AdminUsersManager() {
     if (!editingUser || isBusy) return;
     const setInitialPassword =
       !editingUser.hasPassword && draftPassword.trim().length > 0;
-    if (setInitialPassword && draftPassword.trim().length < 8) {
-      setError("Le mot de passe initial doit contenir au moins 8 caractères.");
-      return;
+    if (setInitialPassword) {
+      const check = evaluatePassword(draftPassword.trim());
+      if (!check.isValid) {
+        setError(check.firstError ?? getErrorByCode("AUTH_PASSWORD_WEAK"));
+        return;
+      }
     }
 
     if (isLiveSupabase) {

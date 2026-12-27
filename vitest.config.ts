@@ -21,6 +21,7 @@ export default defineConfig({
         "lib/storage.ts",
         "lib/permissions.ts",
         "lib/serverPermissions.ts",
+        "lib/passwordPolicy.ts",
         "lib/errors.ts",
         "lib/sanitizeHtml.ts",
         "lib/data/prestationsCatalog.ts",
