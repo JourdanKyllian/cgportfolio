@@ -600,7 +600,7 @@ export default function AdminReglagesPage() {
                     </strong>
                     {isDirty && (
                       <span className="ml-2 text-amber-700">
-                        (repère ambre = limite actuelle :{" "}
+                        (limite actuelle :{" "}
                         {formatGbNumber(saved.targetGb)})
                       </span>
                     )}

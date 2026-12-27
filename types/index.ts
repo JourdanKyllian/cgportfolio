@@ -85,6 +85,8 @@ export interface PartnerItem {
 
 export interface SiteSettings {
   user_id?: string;
+  hero_media_url?: string;
+  hero_media_type?: "image" | "video";
   hero_mode: "image" | "video";
   hero_image_url: string;
   hero_video_url: string;

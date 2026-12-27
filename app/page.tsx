@@ -18,12 +18,23 @@ export default async function HomePage() {
   ]);
 
   const fallbackHero = getHeroMedia();
-  const heroPoster = settings.hero_image_url
-    ? getMediaUrl(settings.hero_image_url)
-    : fallbackHero.posterSrc;
-  const heroVideo = settings.hero_video_url?.trim() || fallbackHero.videoSrc;
+  const configuredMediaUrl =
+    settings.hero_media_url?.trim() ||
+    settings.hero_video_url?.trim() ||
+    settings.hero_image_url?.trim() ||
+    "";
+  const configuredIsVideo =
+    settings.hero_media_type === "video" || settings.hero_mode === "video";
   const heroMode =
-    settings.hero_mode === "video" && Boolean(heroVideo) ? "video" : "image";
+    configuredMediaUrl && configuredIsVideo ? "video" : fallbackHero.mode;
+  const heroVideo =
+    configuredMediaUrl && configuredIsVideo
+      ? getMediaUrl(configuredMediaUrl)
+      : fallbackHero.videoSrc;
+  const heroPoster =
+    configuredMediaUrl && !configuredIsVideo
+      ? getMediaUrl(configuredMediaUrl)
+      : fallbackHero.posterSrc;
 
   const recentProjects = projects.slice(0, 4);
 

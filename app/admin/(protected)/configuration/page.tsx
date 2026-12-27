@@ -339,26 +339,23 @@ export default function AdminConfigurationPage() {
                 />
               </label>
 
-              <div>
-                <label className="block text-[10px] font-semibold tracking-[0.14em] text-cg-muted uppercase">
-                  Ou URL directe (Cloudflare R2)
-                </label>
-                <input
-                  type="text"
-                  value={heroMediaUrl}
-                  onChange={(e) => {
-                    setHeroMediaKind(null);
-                    setHeroMediaUrl(e.target.value);
+              {heroMediaUrl && heroMediaUrl !== "/images/hero-poster.jpg" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHeroMediaKind("image");
+                    setHeroMediaUrl("");
                   }}
-                  placeholder="https://media.cgaudiovisuel.fr/hero..."
-                  className="mt-1.5 h-10 w-full border border-cg-shellstone bg-cg-swan/40 px-3 text-xs text-cg-ink focus:border-cg-royale focus:bg-cg-white focus:outline-none"
-                />
-              </div>
+                  className="inline-flex h-9 w-full cursor-pointer items-center justify-center border border-cg-shellstone bg-cg-white px-4 text-[11px] font-semibold tracking-[0.1em] text-cg-muted uppercase transition-colors hover:border-cg-black hover:text-cg-black"
+                >
+                  Revenir à l&apos;image par défaut
+                </button>
+              )}
 
               <button
                 type="submit"
                 disabled={isSaving}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 bg-cg-royale px-6 text-xs font-semibold tracking-[0.14em] text-cg-white uppercase transition-colors hover:bg-cg-sapphire disabled:opacity-60"
+                className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 bg-cg-royale px-6 text-xs font-semibold tracking-[0.14em] text-cg-white uppercase transition-colors hover:bg-cg-sapphire disabled:opacity-60"
               >
                 <Save className="h-4 w-4" />
                 {isSaving ? "Enregistrement…" : "Enregistrer l'arrière-plan"}
