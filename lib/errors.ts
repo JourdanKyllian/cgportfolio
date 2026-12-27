@@ -23,7 +23,9 @@ export type AppErrorCode =
   | "AUTH_EMAIL_REQUIRED"
   | "AUTH_EMAIL_INVALID"
   | "AUTH_PASSWORD_REQUIRED"
+  | "AUTH_CURRENT_PASSWORD_INVALID"
   | "AUTH_PASSWORD_TOO_SHORT"
+  | "AUTH_PASSWORD_WEAK"
   | "AUTH_PASSWORD_SAME"
   | "AUTH_PASSWORD_MISMATCH"
   | "AUTH_INVALID_CREDENTIALS"
@@ -65,7 +67,11 @@ export const ERROR_MESSAGES: Readonly<Record<AppErrorCode, string>> = {
   AUTH_EMAIL_REQUIRED: "Veuillez saisir votre adresse e-mail.",
   AUTH_EMAIL_INVALID: "Veuillez saisir une adresse e-mail valide.",
   AUTH_PASSWORD_REQUIRED: "Veuillez saisir votre mot de passe.",
-  AUTH_PASSWORD_TOO_SHORT: "Le mot de passe doit contenir au moins 8 caractères.",
+  AUTH_CURRENT_PASSWORD_INVALID: "Le mot de passe actuel est incorrect.",
+  AUTH_PASSWORD_TOO_SHORT:
+    "Le mot de passe doit contenir au moins 12 caractères (recommandation CNIL).",
+  AUTH_PASSWORD_WEAK:
+    "Mot de passe non conforme CNIL : 12 caractères min., majuscule, minuscule, chiffre, caractère spécial et sans répétition évidente.",
   AUTH_PASSWORD_SAME: "Le nouveau mot de passe doit être différent de l'actuel.",
   AUTH_PASSWORD_MISMATCH: "La confirmation ne correspond pas au nouveau mot de passe.",
   AUTH_INVALID_CREDENTIALS:

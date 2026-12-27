@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { evaluatePassword } from "@/lib/passwordPolicy";
 import {
   getUserProfileFromDb,
   requireAdminSession,
@@ -94,9 +95,10 @@ export async function PATCH(
     body.initialPassword.trim().length > 0
   ) {
     const pwd = body.initialPassword.trim();
-    if (pwd.length < 8) {
+    const pwdEval = evaluatePassword(pwd);
+    if (!pwdEval.isValid) {
       return NextResponse.json(
-        { error: "Le mot de passe initial doit contenir au moins 8 caractères." },
+        { error: pwdEval.firstError ?? "Mot de passe non conforme CNIL." },
         { status: 400 }
       );
     }
