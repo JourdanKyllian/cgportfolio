@@ -69,9 +69,9 @@ export const ERROR_MESSAGES: Readonly<Record<AppErrorCode, string>> = {
   AUTH_PASSWORD_REQUIRED: "Veuillez saisir votre mot de passe.",
   AUTH_CURRENT_PASSWORD_INVALID: "Le mot de passe actuel est incorrect.",
   AUTH_PASSWORD_TOO_SHORT:
-    "Le mot de passe doit contenir au moins 12 caractères (recommandation CNIL).",
+    "Le mot de passe doit contenir au moins 12 caractères.",
   AUTH_PASSWORD_WEAK:
-    "Mot de passe non conforme CNIL : 12 caractères min., majuscule, minuscule, chiffre, caractère spécial et sans répétition évidente.",
+    "Le mot de passe doit contenir au moins 12 caractères, 1 majuscule, 1 minuscule, 1 chiffre, 1 caractère spécial et aucune répétition évidente.",
   AUTH_PASSWORD_SAME: "Le nouveau mot de passe doit être différent de l'actuel.",
   AUTH_PASSWORD_MISMATCH: "La confirmation ne correspond pas au nouveau mot de passe.",
   AUTH_INVALID_CREDENTIALS:

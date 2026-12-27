@@ -33,7 +33,7 @@ describe("passwordPolicy (CNIL / RGPD)", () => {
     const res = evaluatePassword("Cavalier#84Norm!");
     expect(res.isValid).toBe(true);
     expect(res.score).toBe(4);
-    expect(res.strengthLabel).toBe("Conforme CNIL");
+    expect(res.strengthLabel).toBe("Robuste");
     expect(res.firstError).toBeNull();
   });
 

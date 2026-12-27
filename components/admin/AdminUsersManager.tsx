@@ -125,7 +125,7 @@ export function AdminProfilePanel() {
           return;
         }
 
-        // 2. Seulement si le mot de passe actuel est bon : contrôle CNIL du nouveau
+        // 2. Seulement si le mot de passe actuel est bon : contrôle de sécurité du nouveau
         if (!evaluation.isValid) {
           setNewError(
             evaluation.firstError ?? getErrorByCode("AUTH_PASSWORD_WEAK")
@@ -157,7 +157,7 @@ export function AdminProfilePanel() {
         setShowCurrent(false);
         setShowNew(false);
         setShowConfirm(false);
-        setFeedback("Votre mot de passe conforme CNIL a bien été mis à jour.");
+        setFeedback("Votre mot de passe a bien été mis à jour.");
       } finally {
         setIsSubmitting(false);
       }
@@ -187,7 +187,7 @@ export function AdminProfilePanel() {
     setShowNew(false);
     setShowConfirm(false);
     setFeedback(
-      "Mot de passe conforme CNIL vérifié (aperçu local sans Supabase)."
+      "Mot de passe sécurisé vérifié (aperçu local sans Supabase)."
     );
   };
 
@@ -387,12 +387,12 @@ export function AdminProfilePanel() {
               </div>
             </div>
 
-            {/* Aide à la création conforme CNIL / RGPD */}
+            {/* Aide à la création du mot de passe */}
             <div className="border border-cg-shellstone bg-cg-swan/35 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <span className="text-[10px] font-semibold tracking-[0.14em] text-cg-royale uppercase">
-                    Conformité CNIL / RGPD
+                    Conforme
                   </span>
                   <div className="flex items-center gap-1" aria-hidden="true">
                     {[1, 2, 3, 4].map((step) => (

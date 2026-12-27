@@ -98,7 +98,7 @@ export async function PATCH(
     const pwdEval = evaluatePassword(pwd);
     if (!pwdEval.isValid) {
       return NextResponse.json(
-        { error: pwdEval.firstError ?? "Mot de passe non conforme CNIL." },
+        { error: pwdEval.firstError ?? "Mot de passe non conforme." },
         { status: 400 }
       );
     }

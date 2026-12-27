@@ -16,7 +16,7 @@ export interface PasswordRuleResult {
 export interface PasswordEvaluation {
   readonly isValid: boolean;
   readonly score: number; // 0 à 4
-  readonly strengthLabel: "Vide" | "Faible" | "Moyen" | "Bon" | "Conforme CNIL";
+  readonly strengthLabel: "Vide" | "Faible" | "Moyen" | "Bon" | "Robuste";
   readonly rules: readonly PasswordRuleResult[];
   readonly firstError: string | null;
 }
@@ -100,7 +100,7 @@ export function evaluatePassword(password: string): PasswordEvaluation {
   if (value.length > 0) {
     if (isValid) {
       score = 4;
-      strengthLabel = "Conforme CNIL";
+      strengthLabel = "Robuste";
     } else if (passedCount >= 5) {
       score = 3;
       strengthLabel = "Bon";
@@ -117,7 +117,7 @@ export function evaluatePassword(password: string): PasswordEvaluation {
     value.length === 0
       ? "Veuillez saisir un nouveau mot de passe."
       : failed
-        ? `Mot de passe non conforme CNIL : ${failed.label.toLowerCase()}.`
+        ? `Mot de passe invalide : requis — ${failed.label.toLowerCase()}.`
         : null;
 
   return {
