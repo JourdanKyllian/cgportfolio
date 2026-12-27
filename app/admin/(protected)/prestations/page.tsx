@@ -324,7 +324,7 @@ export default function AdminPrestationsCalculatorPage() {
     useState<Record<ServiceId, ServiceQuantities>>(INITIAL_QUANTITIES);
 
   // Frais de déplacement
-  const [originAddress, setOriginAddress] = useState("Saumur");
+  const [originAddress, setOriginAddress] = useState("");
   const [destinationAddress, setDestinationAddress] = useState("");
   const [distanceKm, setDistanceKm] = useState(0);
   const [durationMinutes, setDurationMinutes] = useState<number | null>(null);

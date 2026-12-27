@@ -50,7 +50,7 @@ export default function AdminConfigurationPage() {
   );
 
   // Confidentialité
-  const [authEmail, setAuthEmail] = useState("studio@cgaudiovisuel.fr");
+  const [authEmail, setAuthEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -460,6 +460,7 @@ export default function AdminConfigurationPage() {
             <input
               required
               type="email"
+              placeholder="E-mail administrateur"
               value={authEmail}
               onChange={(e) => setAuthEmail(e.target.value)}
               className="mt-1 h-10 w-full border border-cg-shellstone bg-cg-swan/40 px-3 text-sm focus:border-cg-royale focus:bg-cg-white focus:outline-none"
