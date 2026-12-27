@@ -20,6 +20,7 @@ export default defineConfig({
         "lib/mediaOptimize.ts",
         "lib/storage.ts",
         "lib/permissions.ts",
+        "lib/serverPermissions.ts",
         "lib/errors.ts",
         "lib/sanitizeHtml.ts",
         "lib/data/prestationsCatalog.ts",
