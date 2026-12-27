@@ -92,13 +92,63 @@ function sanitizeFilename(name: string): string {
     .replace(/^-|-$/g, "");
 }
 
+async function getAdminBearerHeader(): Promise<Record<string, string>> {
+  if (!supabase) return {};
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return session?.access_token
+    ? { Authorization: `Bearer ${session.access_token}` }
+    : {};
+}
+
 /**
- * Téléverse un fichier image optimisé vers le bucket configuré.
+ * Téléverse un fichier image/vidéo optimisé :
+ * - si `NEXT_PUBLIC_STORAGE_DRIVER=r2` → passe par `/api/admin/r2-upload` (avec garde-fou quota serveur)
+ * - sinon → bascule vers Supabase Storage (si configuré)
  */
 export async function uploadMediaToStorage(
   file: File,
   folder: string
 ): Promise<{ storagePath: string; publicUrl: string } | { error: string }> {
+  const activeDriver = process.env.NEXT_PUBLIC_STORAGE_DRIVER?.trim() ?? "local-mock";
+
+  if (activeDriver === "r2") {
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("folder", folder);
+
+      const authHeader = await getAdminBearerHeader();
+      const res = await fetch("/api/admin/r2-upload", {
+        method: "POST",
+        headers: authHeader,
+        body: formData,
+      });
+
+      const data = (await res.json()) as {
+        storagePath?: string;
+        publicUrl?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.storagePath || !data.publicUrl) {
+        return {
+          error:
+            data.error ||
+            "Stockage Cloudflare R2 non disponible pour le moment.",
+        };
+      }
+
+      return {
+        storagePath: data.storagePath,
+        publicUrl: data.publicUrl,
+      };
+    } catch {
+      return { error: "Erreur réseau lors de l'envoi vers Cloudflare R2." };
+    }
+  }
+
   if (!supabase) {
     return { error: "Stockage distant non configuré." };
   }
@@ -128,6 +178,26 @@ export async function uploadMediaToStorage(
 }
 
 export async function deleteMediaFromStorage(storagePath: string): Promise<void> {
-  if (!supabase || !storagePath) return;
+  if (!storagePath) return;
+
+  const activeDriver = process.env.NEXT_PUBLIC_STORAGE_DRIVER?.trim() ?? "local-mock";
+  if (activeDriver === "r2") {
+    try {
+      const authHeader = await getAdminBearerHeader();
+      await fetch("/api/admin/r2-upload", {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeader,
+        },
+        body: JSON.stringify({ storagePath }),
+      });
+    } catch {
+      // Silencieux en cas d'échec réseau ponctuel
+    }
+    return;
+  }
+
+  if (!supabase) return;
   await supabase.storage.from(MEDIA_BUCKET).remove([storagePath]);
 }

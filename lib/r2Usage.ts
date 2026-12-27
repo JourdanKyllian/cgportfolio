@@ -12,15 +12,33 @@ export interface R2BucketUsage {
   readonly objectCount: number;
 }
 
-function sha256Hex(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
+export function getR2CredentialsFromEnv(): R2Credentials | null {
+  const accountId = process.env.R2_ACCOUNT_ID?.trim();
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
+  const bucketName = process.env.R2_BUCKET_NAME?.trim();
+
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucketName) {
+    return null;
+  }
+
+  return { accountId, accessKeyId, secretAccessKey, bucketName };
+}
+
+function sha256Hex(value: string | Uint8Array): string {
+  return createHash("sha256").update(value).digest("hex");
 }
 
 function hmacSha256(key: string | Buffer, data: string): Buffer {
   return createHmac("sha256", key).update(data, "utf8").digest();
 }
 
-function getSigningKey(secretKey: string, dateStamp: string, region: string, service: string): Buffer {
+function getSigningKey(
+  secretKey: string,
+  dateStamp: string,
+  region: string,
+  service: string
+): Buffer {
   const kDate = hmacSha256(`AWS4${secretKey}`, dateStamp);
   const kRegion = hmacSha256(kDate, region);
   const kService = hmacSha256(kRegion, service);
@@ -36,43 +54,73 @@ function toAmzDate(date: Date): { amzDate: string; dateStamp: string } {
 }
 
 function encodeRfc3986(value: string): string {
-  return encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+}
+
+function encodeObjectPath(key: string): string {
+  return key
+    .replace(/^\/+/, "")
+    .split("/")
+    .map((segment) => encodeRfc3986(segment))
+    .join("/");
 }
 
 /**
- * Construit les en-têtes AWS Signature V4 pour une requête GET `ListObjectsV2` sur Cloudflare R2.
+ * Signe une requête S3/R2 générique (GET, PUT, DELETE) en AWS Signature V4.
  */
-export function buildR2ListObjectsRequest(
-  creds: R2Credentials,
-  continuationToken?: string,
-  now: Date = new Date()
-): { url: string; headers: Record<string, string> } {
+export function buildR2SignedRequest(params: {
+  readonly creds: R2Credentials;
+  readonly method: "GET" | "PUT" | "DELETE";
+  readonly objectKey?: string;
+  readonly query?: readonly [string, string][];
+  readonly body?: Uint8Array;
+  readonly extraHeaders?: Readonly<Record<string, string>>;
+  readonly now?: Date;
+}): { url: string; headers: Record<string, string> } {
+  const {
+    creds,
+    method,
+    objectKey,
+    query = [],
+    body,
+    extraHeaders = {},
+    now = new Date(),
+  } = params;
+
   const host = `${creds.accountId}.r2.cloudflarestorage.com`;
-  const canonicalUri = `/${encodeRfc3986(creds.bucketName)}`;
+  const canonicalUri = objectKey
+    ? `/${encodeRfc3986(creds.bucketName)}/${encodeObjectPath(objectKey)}`
+    : `/${encodeRfc3986(creds.bucketName)}`;
   const region = "auto";
   const service = "s3";
 
-  const params: [string, string][] = [["list-type", "2"]];
-  if (continuationToken) {
-    params.push(["continuation-token", continuationToken]);
-  }
-  params.sort((a, b) => a[0].localeCompare(b[0]));
-
-  const canonicalQueryString = params
+  const sortedQuery = [...query].sort((a, b) => a[0].localeCompare(b[0]));
+  const canonicalQueryString = sortedQuery
     .map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`)
     .join("&");
 
   const { amzDate, dateStamp } = toAmzDate(now);
-  const payloadHash = sha256Hex("");
+  const payloadHash = sha256Hex(body ?? "");
 
-  const canonicalHeaders =
-    `host:${host}\n` +
-    `x-amz-content-sha256:${payloadHash}\n` +
-    `x-amz-date:${amzDate}\n`;
-  const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+  const headerMap = new Map<string, string>();
+  headerMap.set("host", host);
+  headerMap.set("x-amz-content-sha256", payloadHash);
+  headerMap.set("x-amz-date", amzDate);
+  for (const [k, v] of Object.entries(extraHeaders)) {
+    headerMap.set(k.toLowerCase(), v.trim());
+  }
+
+  const sortedHeaderNames = Array.from(headerMap.keys()).sort();
+  const canonicalHeaders = sortedHeaderNames
+    .map((k) => `${k}:${headerMap.get(k)}\n`)
+    .join("");
+  const signedHeaders = sortedHeaderNames.join(";");
 
   const canonicalRequest = [
-    "GET",
+    method,
     canonicalUri,
     canonicalQueryString,
     canonicalHeaders,
@@ -88,22 +136,48 @@ export function buildR2ListObjectsRequest(
     sha256Hex(canonicalRequest),
   ].join("\n");
 
-  const signingKey = getSigningKey(creds.secretAccessKey, dateStamp, region, service);
-  const signature = createHmac("sha256", signingKey).update(stringToSign, "utf8").digest("hex");
+  const signingKey = getSigningKey(
+    creds.secretAccessKey,
+    dateStamp,
+    region,
+    service
+  );
+  const signature = createHmac("sha256", signingKey)
+    .update(stringToSign, "utf8")
+    .digest("hex");
 
   const authorization =
     `AWS4-HMAC-SHA256 Credential=${creds.accessKeyId}/${credentialScope}, ` +
     `SignedHeaders=${signedHeaders}, Signature=${signature}`;
 
-  return {
-    url: `https://${host}${canonicalUri}?${canonicalQueryString}`,
-    headers: {
-      Host: host,
-      "x-amz-content-sha256": payloadHash,
-      "x-amz-date": amzDate,
-      Authorization: authorization,
-    },
+  const outHeaders: Record<string, string> = {
+    Host: host,
+    "x-amz-content-sha256": payloadHash,
+    "x-amz-date": amzDate,
+    Authorization: authorization,
+    ...extraHeaders,
   };
+
+  const url = canonicalQueryString
+    ? `https://${host}${canonicalUri}?${canonicalQueryString}`
+    : `https://${host}${canonicalUri}`;
+
+  return { url, headers: outHeaders };
+}
+
+/**
+ * Construit les en-têtes AWS Signature V4 pour une requête GET `ListObjectsV2` sur Cloudflare R2.
+ */
+export function buildR2ListObjectsRequest(
+  creds: R2Credentials,
+  continuationToken?: string,
+  now: Date = new Date()
+): { url: string; headers: Record<string, string> } {
+  const query: [string, string][] = [["list-type", "2"]];
+  if (continuationToken) {
+    query.push(["continuation-token", continuationToken]);
+  }
+  return buildR2SignedRequest({ creds, method: "GET", query, now });
 }
 
 /**
@@ -125,7 +199,9 @@ export function parseListObjectsV2Xml(xml: string): {
   }
 
   const isTruncated = /<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml);
-  const tokenMatch = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/);
+  const tokenMatch = xml.match(
+    /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/
+  );
   const nextToken = tokenMatch?.[1]?.trim() || undefined;
 
   return { bytes, count, isTruncated, nextToken };
@@ -170,4 +246,72 @@ export async function fetchR2BucketUsage(
   }
 
   return { usedBytes, objectCount };
+}
+
+/**
+ * Téléverse un fichier (octets bruts) vers le bucket Cloudflare R2.
+ */
+export async function uploadObjectToR2(params: {
+  readonly creds: R2Credentials;
+  readonly objectKey: string;
+  readonly body: Uint8Array;
+  readonly contentType: string;
+  readonly cacheControl?: string;
+  readonly fetchImpl?: typeof fetch;
+}): Promise<void> {
+  const {
+    creds,
+    objectKey,
+    body,
+    contentType,
+    cacheControl = "public, max-age=31536000, immutable",
+    fetchImpl = fetch,
+  } = params;
+
+  const { url, headers } = buildR2SignedRequest({
+    creds,
+    method: "PUT",
+    objectKey,
+    body,
+    extraHeaders: {
+      "Content-Type": contentType,
+      "Cache-Control": cacheControl,
+    },
+  });
+
+  const res = await fetchImpl(url, {
+    method: "PUT",
+    headers,
+    body: Buffer.from(body),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Cloudflare R2 upload HTTP ${res.status}`);
+  }
+}
+
+/**
+ * Supprime un objet du bucket Cloudflare R2.
+ */
+export async function deleteObjectFromR2(params: {
+  readonly creds: R2Credentials;
+  readonly objectKey: string;
+  readonly fetchImpl?: typeof fetch;
+}): Promise<void> {
+  const { creds, objectKey, fetchImpl = fetch } = params;
+
+  const { url, headers } = buildR2SignedRequest({
+    creds,
+    method: "DELETE",
+    objectKey,
+  });
+
+  const res = await fetchImpl(url, {
+    method: "DELETE",
+    headers,
+  });
+
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Cloudflare R2 delete HTTP ${res.status}`);
+  }
 }

@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/admin/r2-usage/route";
 import {
   buildR2ListObjectsRequest,
+  deleteObjectFromR2,
   fetchR2BucketUsage,
+  getR2CredentialsFromEnv,
   parseListObjectsV2Xml,
+  uploadObjectToR2,
 } from "@/lib/r2Usage";
 
 const ORIGINAL_ENV = { ...process.env };
@@ -157,5 +160,72 @@ describe("r2Usage & route /api/admin/r2-usage", () => {
     expect(res.status).toBe(502);
     expect(body.mode).toBe("error");
     expect(body.usedBytes).toBe(0);
+  });
+
+  it("retourne les identifiants R2 ou null si incomplets", () => {
+    clearR2Env();
+    expect(getR2CredentialsFromEnv()).toBeNull();
+    setR2Env();
+    expect(getR2CredentialsFromEnv()).toEqual({
+      accountId: "acc123",
+      accessKeyId: "key123",
+      secretAccessKey: "secret123",
+      bucketName: "cg-media",
+    });
+  });
+
+  it("upload et supprime un objet sur Cloudflare R2 avec gestion d'erreur", async () => {
+    const creds = {
+      accountId: "acc123",
+      accessKeyId: "key123",
+      secretAccessKey: "secret123",
+      bucketName: "cg-media",
+    };
+
+    const okFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+
+    await expect(
+      uploadObjectToR2({
+        creds,
+        objectKey: "portfolio/photo 1.webp",
+        body: new Uint8Array([1, 2, 3]),
+        contentType: "image/webp",
+        fetchImpl: okFetch,
+      })
+    ).resolves.toBeUndefined();
+
+    await expect(
+      deleteObjectFromR2({
+        creds,
+        objectKey: "portfolio/photo 1.webp",
+        fetchImpl: okFetch,
+      })
+    ).resolves.toBeUndefined();
+
+    const failFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("Err", { status: 500 }))
+      .mockResolvedValueOnce(new Response("Err", { status: 500 }));
+
+    await expect(
+      uploadObjectToR2({
+        creds,
+        objectKey: "portfolio/bad.webp",
+        body: new Uint8Array([1]),
+        contentType: "image/webp",
+        fetchImpl: failFetch,
+      })
+    ).rejects.toThrow("Cloudflare R2 upload HTTP 500");
+
+    await expect(
+      deleteObjectFromR2({
+        creds,
+        objectKey: "portfolio/bad.webp",
+        fetchImpl: failFetch,
+      })
+    ).rejects.toThrow("Cloudflare R2 delete HTTP 500");
   });
 });
