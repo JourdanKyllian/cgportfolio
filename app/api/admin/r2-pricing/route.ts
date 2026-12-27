@@ -23,9 +23,8 @@ export interface R2PricingResponse {
  * - Taux de change USD → EUR réel via l'API publique BCE/Frankfurter (cache 24h, fallback sûr).
  */
 export async function GET() {
-  const now = new Date();
-  const pricePerGbUsd = getR2PricePerGbUsd(now);
-  const hasUpcomingIncrease = pricePerGbUsd < R2_PRICE_PER_GB_USD_2027;
+  const pricePerGbUsd = getR2PricePerGbUsd();
+  const hasUpcomingIncrease = false;
 
   let usdToEurRate = DEFAULT_USD_TO_EUR_RATE;
   let isLiveFx = false;

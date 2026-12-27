@@ -177,13 +177,9 @@ describe("r2Quota", () => {
     expect(await checkR2UploadAllowed(1024)).toEqual({ allowed: true });
   });
 
-  it("bascule automatiquement le tarif USD officiel le 1er janvier 2027", () => {
-    expect(getR2PricePerGbUsd(new Date("2026-12-31T23:59:59Z"))).toBe(
-      R2_PRICE_PER_GB_USD_LEGACY
-    );
-    expect(getR2PricePerGbUsd(new Date("2027-01-01T00:00:00Z"))).toBe(
-      R2_PRICE_PER_GB_USD_2027
-    );
+  it("applique directement le tarif officiel 2027 (0,0185 $/Go) pour éviter les mauvaises surprises", () => {
+    expect(getR2PricePerGbUsd()).toBe(R2_PRICE_PER_GB_USD_2027);
+    expect(R2_PRICE_PER_GB_USD_LEGACY).toBe(0.015);
     expect(computeR2PricePerGbEur(0.015, 0.92)).toBe(0.0138);
     expect(computeR2PricePerGbEur(0.0185, 0.92)).toBe(0.017);
   });

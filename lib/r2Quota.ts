@@ -6,20 +6,17 @@ export const R2_BYTES_PER_GB = 1_000_000_000;
 export const R2_FREE_TIER_BYTES = 10 * R2_BYTES_PER_GB; // 10 Go gratuits (SI)
 export const R2_SOFT_CAP_BYTES = 9_990_000_000; // 9,99 Go (marge stricte de 10 Mo avant 10 Go)
 /**
- * Grille tarifaire officielle Cloudflare R2 Standard (stockage au-delà de 10 Go gratuits) :
- * - jusqu'au 31/12/2026 (ou 15/03/2027 pour les abonnements existants) : 0,015 $/Go-mois
- * - à partir du 01/01/2027 (nouveaux abonnements) : 0,0185 $/Go-mois
+ * Tarif officiel Cloudflare R2 Standard (nouveaux abonnements dès le 01/01/2027) :
+ * 0,0185 $/Go-mois au-delà des 10 Go gratuits (ancien tarif 0,015 $ jusqu'au 31/12/2026).
+ * On affiche directement le tarif 2027 pour éviter toute mauvaise surprise au client.
  */
 export const R2_PRICE_PER_GB_USD_LEGACY = 0.015;
 export const R2_PRICE_PER_GB_USD_2027 = 0.0185;
 export const R2_PRICE_INCREASE_DATE_ISO = "2027-01-01T00:00:00.000Z";
 export const DEFAULT_USD_TO_EUR_RATE = 0.92;
 
-export function getR2PricePerGbUsd(date: Date = new Date()): number {
-  const cutoff = new Date(R2_PRICE_INCREASE_DATE_ISO).getTime();
-  return date.getTime() >= cutoff
-    ? R2_PRICE_PER_GB_USD_2027
-    : R2_PRICE_PER_GB_USD_LEGACY;
+export function getR2PricePerGbUsd(): number {
+  return R2_PRICE_PER_GB_USD_2027;
 }
 
 export function computeR2PricePerGbEur(
@@ -34,8 +31,8 @@ export function computeR2PricePerGbEur(
   return Math.round(safeUsd * safeRate * 10000) / 10000;
 }
 
-/** Tarif estimatif par défaut Cloudflare R2 au-delà des 10 Go gratuits (en €/Go/mois). */
-export const R2_PRICE_PER_GB_EUR = 0.014;
+/** Tarif estimatif par défaut Cloudflare R2 2027 au-delà des 10 Go gratuits (en €/Go/mois). */
+export const R2_PRICE_PER_GB_EUR = 0.017;
 
 export const R2_ALLOW_OVERAGE_STORAGE_KEY = "cg_r2_allow_overage";
 export const R2_BUDGET_EUR_STORAGE_KEY = "cg_r2_budget_eur";
