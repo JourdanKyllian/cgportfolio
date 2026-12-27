@@ -68,7 +68,8 @@ export const ERROR_MESSAGES: Readonly<Record<AppErrorCode, string>> = {
   AUTH_PASSWORD_TOO_SHORT: "Le mot de passe doit contenir au moins 8 caractères.",
   AUTH_PASSWORD_SAME: "Le nouveau mot de passe doit être différent de l'actuel.",
   AUTH_PASSWORD_MISMATCH: "La confirmation ne correspond pas au nouveau mot de passe.",
-  AUTH_INVALID_CREDENTIALS: "Identifiants incorrects ou accès refusé.",
+  AUTH_INVALID_CREDENTIALS:
+    "L'adresse e-mail ou le mot de passe est incorrect.",
   AUTH_ACCOUNT_DISABLED: "Ce compte est désactivé. Contactez le propriétaire du studio.",
   AUTH_SESSION_EXPIRED: "Votre session a expiré. Veuillez vous reconnecter.",
   AUTH_FORBIDDEN: "Vous n'avez pas l'autorisation d'accéder à cette section.",
