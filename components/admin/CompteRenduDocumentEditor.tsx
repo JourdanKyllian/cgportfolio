@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import {
   AlignCenter,
   AlignJustify,
@@ -647,7 +648,7 @@ export default function CompteRenduDocumentEditor({
 
                 <div
                   className="flex-1 px-12 py-8 text-[15px] leading-relaxed break-words [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&_li]:my-1"
-                  dangerouslySetInnerHTML={{ __html: html }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}
                 />
 
                 <div className="flex shrink-0 items-center justify-end px-12 pt-3 pb-7 text-[11px] text-cg-muted tabular-nums">

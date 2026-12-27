@@ -6,6 +6,12 @@ import Link from "next/link";
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { getMediaUrl } from "@/lib/storage";
+import {
+  getErrorByCode,
+  getErrorByHttpStatus,
+  isValidEmailFormat,
+} from "@/lib/errors";
+import { FormErrorSlot } from "@/components/ui/FormErrorSlot";
 import { Logo } from "@/components/Logo";
 
 const COOLDOWN_STEPS_SECONDS = [1, 3, 5, 10, 15, 30];
@@ -13,6 +19,7 @@ const COOLDOWN_STEPS_SECONDS = [1, 3, 5, 10, 15, 30];
 /**
  * Page de connexion d'administration — calquée sur Zénith Production.
  * Authentification Supabase stricte (Email / Mot de passe), zéro bypass.
+ * Erreurs inline à hauteur réservée (zéro décalage de mise en page).
  */
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -26,7 +33,11 @@ export default function AdminLoginPage() {
   const [isResetting, setIsResetting] = useState(false);
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Erreurs ciblées (slots de hauteur fixe = zéro saut HTML)
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -70,18 +81,33 @@ export default function AdminLoginPage() {
     e.preventDefault();
     if (cooldownSeconds > 0) return;
 
-    setErrorMessage(null);
+    setEmailError(null);
+    setPasswordError(null);
+    setFormError(null);
     setSuccessMessage(null);
 
-    if (!isSupabaseConfigured() || !supabase) {
-      setErrorMessage(
-        "Authentification Supabase non configurée sur cet environnement (ajoutez NEXT_PUBLIC_SUPABASE_URL et NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY dans les Build variables)."
-      );
+    const trimmedEmail = email.trim();
+    let hasFieldError = false;
+
+    if (!trimmedEmail) {
+      setEmailError(getErrorByCode("AUTH_EMAIL_REQUIRED"));
+      hasFieldError = true;
+    } else if (!isValidEmailFormat(trimmedEmail)) {
+      setEmailError(getErrorByCode("AUTH_EMAIL_INVALID"));
+      hasFieldError = true;
+    }
+
+    if (!password) {
+      setPasswordError(getErrorByCode("AUTH_PASSWORD_REQUIRED"));
+      hasFieldError = true;
+    }
+
+    if (hasFieldError) {
       return;
     }
 
-    if (!email.trim() || !password) {
-      setErrorMessage("Veuillez renseigner votre adresse e-mail et votre mot de passe.");
+    if (!isSupabaseConfigured() || !supabase) {
+      setFormError(getErrorByCode("AUTH_NOT_CONFIGURED"));
       return;
     }
 
@@ -89,7 +115,7 @@ export default function AdminLoginPage() {
 
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: trimmedEmail,
         password,
       });
 
@@ -101,7 +127,7 @@ export default function AdminLoginPage() {
           ];
         setFailedAttempts(nextAttempts);
         setCooldownSeconds(delay);
-        setErrorMessage("Identifiants incorrects ou accès refusé.");
+        setFormError(getErrorByCode("AUTH_INVALID_CREDENTIALS"));
         setIsLoading(false);
         return;
       }
@@ -114,48 +140,58 @@ export default function AdminLoginPage() {
 
       if (!sessionRes.ok) {
         await supabase.auth.signOut();
-        setErrorMessage("Ce compte n'est pas actif ou l'accès a été refusé.");
+        setFormError(
+          sessionRes.status === 403
+            ? getErrorByCode("AUTH_ACCOUNT_DISABLED")
+            : getErrorByHttpStatus(sessionRes.status)
+        );
         setIsLoading(false);
         return;
       }
 
       router.push("/admin/dashboard");
     } catch {
-      setErrorMessage("Une erreur est survenue lors de la connexion.");
+      setFormError(getErrorByCode("NETWORK_ERROR"));
       setIsLoading(false);
     }
   };
 
   const handleResetPassword = async () => {
-    setErrorMessage(null);
+    setEmailError(null);
+    setPasswordError(null);
+    setFormError(null);
     setSuccessMessage(null);
 
     if (!isSupabaseConfigured() || !supabase) {
-      setErrorMessage("Supabase n'est pas configuré sur cet environnement.");
+      setFormError(getErrorByCode("AUTH_NOT_CONFIGURED"));
       return;
     }
 
-    if (!email.trim()) {
-      setErrorMessage("Renseignez d'abord votre adresse e-mail ci-dessus.");
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setEmailError(getErrorByCode("AUTH_EMAIL_REQUIRED"));
+      return;
+    }
+    if (!isValidEmailFormat(trimmedEmail)) {
+      setEmailError(getErrorByCode("AUTH_EMAIL_INVALID"));
       return;
     }
 
     setIsResetting(true);
     try {
       const redirectTo = `${window.location.origin}/admin/login`;
-      const { error } = await supabase.auth.resetPasswordForEmail(
-        email.trim(),
-        { redirectTo }
-      );
+      const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+        redirectTo,
+      });
       if (error) {
-        setErrorMessage(
-          "Impossible d'envoyer le lien de réinitialisation pour le moment."
-        );
+        setFormError(getErrorByCode("AUTH_RESET_FAILED"));
         return;
       }
       setSuccessMessage(
         "Si ce compte existe, un e-mail de réinitialisation vient d'être envoyé."
       );
+    } catch {
+      setFormError(getErrorByCode("NETWORK_ERROR"));
     } finally {
       setIsResetting(false);
     }
@@ -231,19 +267,8 @@ export default function AdminLoginPage() {
             Renseignez vos identifiants pour gérer vos contenus.
           </p>
 
-          {errorMessage && (
-            <div className="mt-5 border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-800">
-              {errorMessage}
-            </div>
-          )}
-
-          {successMessage && (
-            <div className="mt-5 border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
-              {successMessage}
-            </div>
-          )}
-
-          <form onSubmit={handleLogin} className="mt-6 space-y-5">
+          <form onSubmit={handleLogin} noValidate className="mt-5 space-y-2.5">
+            {/* Email */}
             <div>
               <label
                 htmlFor="admin-email"
@@ -251,21 +276,36 @@ export default function AdminLoginPage() {
               >
                 Adresse e-mail
               </label>
-              <div className="relative mt-2">
+              <div className="relative mt-1.5">
                 <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-cg-muted" />
                 <input
                   id="admin-email"
                   type="email"
                   autoComplete="email"
-                  required
                   placeholder="E-mail"
+                  aria-invalid={Boolean(emailError)}
+                  aria-describedby="admin-email-error"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="h-11 w-full border border-cg-shellstone bg-cg-swan/40 pr-4 pl-10 text-sm text-cg-ink placeholder:text-cg-muted/70 focus:border-cg-royale focus:bg-cg-white focus:outline-none"
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (emailError) setEmailError(null);
+                    if (formError) setFormError(null);
+                  }}
+                  className={`h-11 w-full border pr-4 pl-10 text-sm text-cg-ink placeholder:text-cg-muted/70 focus:bg-cg-white focus:outline-none ${
+                    emailError
+                      ? "border-red-500 bg-red-50/40 focus:border-red-600"
+                      : "border-cg-shellstone bg-cg-swan/40 focus:border-cg-royale"
+                  }`}
                 />
               </div>
+              <FormErrorSlot
+                id="admin-email-error"
+                message={emailError}
+                className="mt-1"
+              />
             </div>
 
+            {/* Mot de passe */}
             <div>
               <div className="flex items-center justify-between">
                 <label
@@ -283,17 +323,26 @@ export default function AdminLoginPage() {
                   {isResetting ? "Envoi…" : "Mot de passe oublié ?"}
                 </button>
               </div>
-              <div className="relative mt-2">
+              <div className="relative mt-1.5">
                 <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-cg-muted" />
                 <input
                   id="admin-password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
-                  required
                   placeholder="Mot de passe"
+                  aria-invalid={Boolean(passwordError)}
+                  aria-describedby="admin-password-error"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="h-11 w-full border border-cg-shellstone bg-cg-swan/40 pr-10 pl-10 text-sm text-cg-ink placeholder:text-cg-muted/70 focus:border-cg-royale focus:bg-cg-white focus:outline-none"
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (passwordError) setPasswordError(null);
+                    if (formError) setFormError(null);
+                  }}
+                  className={`h-11 w-full border pr-10 pl-10 text-sm text-cg-ink placeholder:text-cg-muted/70 focus:bg-cg-white focus:outline-none ${
+                    passwordError
+                      ? "border-red-500 bg-red-50/40 focus:border-red-600"
+                      : "border-cg-shellstone bg-cg-swan/40 focus:border-cg-royale"
+                  }`}
                 />
                 <button
                   type="button"
@@ -308,6 +357,25 @@ export default function AdminLoginPage() {
                   )}
                 </button>
               </div>
+              <FormErrorSlot
+                id="admin-password-error"
+                message={passwordError}
+                className="mt-1"
+              />
+            </div>
+
+            {/* Zone de retour global réservée (zéro saut de page) */}
+            <div className="flex min-h-[2.25rem] items-center">
+              {successMessage ? (
+                <p
+                  role="status"
+                  className="text-xs leading-snug font-medium text-emerald-800"
+                >
+                  {successMessage}
+                </p>
+              ) : (
+                <FormErrorSlot id="admin-form-error" message={formError} />
+              )}
             </div>
 
             <button

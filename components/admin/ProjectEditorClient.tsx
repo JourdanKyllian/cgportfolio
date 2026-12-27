@@ -22,6 +22,7 @@ import {
   Video,
   X,
 } from "lucide-react";
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { MiniRichTextEditor } from "@/components/admin/MiniRichTextEditor";
@@ -1245,7 +1246,7 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
               {description && (
                 <div
                   className="mt-5 space-y-2 text-sm leading-relaxed text-cg-ink [&_ul]:list-disc [&_ul]:pl-5"
-                  dangerouslySetInnerHTML={{ __html: description }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(description) }}
                 />
               )}
               {tags.length > 0 && (
@@ -1275,7 +1276,7 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
                   {detail.description && (
                     <div
                       className="text-sm leading-relaxed text-cg-muted [&_ul]:list-disc [&_ul]:pl-5"
-                      dangerouslySetInnerHTML={{ __html: detail.description }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(detail.description) }}
                     />
                   )}
                   {embedUrl && (

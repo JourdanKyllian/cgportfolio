@@ -12,6 +12,7 @@ import {
   MapPin,
   X,
 } from "lucide-react";
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import type { Project, ProjectMedia } from "@/types";
 import { getMediaUrl, getYoutubeEmbedUrl } from "@/lib/storage";
 
@@ -126,7 +127,7 @@ export function ProjectDetailClient({ project }: ProjectDetailClientProps) {
           {project.description && (
             <div
               className="mt-10 max-w-3xl space-y-4 border-t border-cg-shellstone pt-8 text-sm leading-relaxed text-cg-ink"
-              dangerouslySetInnerHTML={{ __html: project.description }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(project.description) }}
             />
           )}
         </div>
