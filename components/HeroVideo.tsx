@@ -10,8 +10,12 @@ interface HeroVideoProps {
   readonly posterSrc: string;
 }
 
+const DEFAULT_HERO_POSTER = "/images/hero-poster.jpg";
+
 export function HeroVideo({ mode = "image", videoSrc, posterSrc }: HeroVideoProps) {
   const [videoError, setVideoError] = useState(false);
+  const [posterError, setPosterError] = useState(false);
+  const resolvedPoster = posterError || !posterSrc ? DEFAULT_HERO_POSTER : posterSrc;
   const showVideo = mode === "video" && Boolean(videoSrc) && !videoError;
 
   return (
@@ -21,8 +25,13 @@ export function HeroVideo({ mode = "image", videoSrc, posterSrc }: HeroVideoProp
     >
       {/* Photo N&B haute qualité par défaut (prête à basculer sur vidéo en boucle) */}
       <img
-        src={posterSrc}
+        src={resolvedPoster}
         alt="Cavalier et cheval en concours de saut d'obstacles"
+        onError={() => {
+          if (resolvedPoster !== DEFAULT_HERO_POSTER) {
+            setPosterError(true);
+          }
+        }}
         className="animate-hero-drift absolute inset-0 h-full w-full object-cover object-center grayscale contrast-110"
       />
 
@@ -32,7 +41,7 @@ export function HeroVideo({ mode = "image", videoSrc, posterSrc }: HeroVideoProp
           loop
           muted
           playsInline
-          poster={posterSrc}
+          poster={resolvedPoster}
           onError={() => setVideoError(true)}
           className="absolute inset-0 h-full w-full object-cover object-center"
         >

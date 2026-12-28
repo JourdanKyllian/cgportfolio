@@ -31,6 +31,12 @@ export function getMediaUrl(path: string, config: StorageConfig = DEFAULT_CONFIG
 
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
 
+  // Les assets statiques embarqués dans public/images/ sont servis par Next.js / Workers ASSETS,
+  // jamais depuis le bucket Cloudflare R2.
+  if (normalizedPath.startsWith("/images/")) {
+    return normalizedPath;
+  }
+
   if (config.driver === "local-mock" || !config.baseUrl) {
     return normalizedPath;
   }

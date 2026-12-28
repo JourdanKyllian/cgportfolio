@@ -34,6 +34,21 @@ describe("getMediaUrl", () => {
     ).toBe("/images/test.webp");
   });
 
+  it("keeps bundled /images/ assets local even when R2 driver is enabled", () => {
+    expect(
+      getMediaUrl("/images/hero-poster.jpg", {
+        driver: "r2",
+        baseUrl: "https://media.cgaudiovisuel.fr",
+      })
+    ).toBe("/images/hero-poster.jpg");
+    expect(
+      getMediaUrl("images/portrait-elevage.jpg", {
+        driver: "r2",
+        baseUrl: "https://media.cgaudiovisuel.fr",
+      })
+    ).toBe("/images/portrait-elevage.jpg");
+  });
+
   it("prepends clean Cloudflare R2 base URL when configured", () => {
     expect(
       getMediaUrl("/projects/cso.webp", {
