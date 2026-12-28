@@ -45,9 +45,9 @@ export default async function HomePage() {
       {/* 1. Dyptique Éditorial */}
       <section
         id="editorial"
-        className="flex min-h-[calc(100vh-5rem)] scroll-mt-20 flex-col justify-center bg-cg-swan py-10 sm:py-12"
+        className="scroll-mt-20 bg-cg-swan py-16 sm:py-24 lg:py-28"
       >
-        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10 2xl:max-w-[1520px] 2xl:px-12">
           <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-7">
               <p className="text-[11px] font-semibold tracking-[0.22em] text-cg-sapphire uppercase">
@@ -72,7 +72,7 @@ export default async function HomePage() {
 
           <div className="mt-8 grid gap-6 md:grid-cols-12 lg:mt-10 lg:gap-8">
             <figure className="group md:col-span-7">
-              <div className="h-[36vh] min-h-[220px] max-h-[420px] w-full overflow-hidden bg-cg-shellstone/40">
+              <div className="aspect-[16/10] w-full overflow-hidden bg-cg-shellstone/40">
                 <img
                   src={getMediaUrl("/images/dyptique-dressage.jpg")}
                   alt="Reprise de dressage en noir et blanc — cheval gris et cavalier"
@@ -85,8 +85,8 @@ export default async function HomePage() {
               </figcaption>
             </figure>
 
-            <figure className="group md:col-span-5 md:mt-6">
-              <div className="h-[36vh] min-h-[220px] max-h-[396px] w-full overflow-hidden bg-cg-shellstone/40">
+            <figure className="group md:col-span-5 md:mt-8">
+              <div className="aspect-[4/3] w-full overflow-hidden bg-cg-shellstone/40 md:aspect-[5/4]">
                 <img
                   src={getMediaUrl("/images/dyptique-detail.jpg")}
                   alt="Détail des membres et sabots d'un cheval dans le sable"
@@ -104,7 +104,7 @@ export default async function HomePage() {
 
       {/* 2. Portfolio Éditorial — Derniers Reportages */}
       <section className="border-t border-cg-shellstone/80 bg-cg-white py-20 sm:py-28">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10 2xl:max-w-[1520px] 2xl:px-12">
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
             <div>
               <p className="text-[11px] font-semibold tracking-[0.22em] text-cg-sapphire uppercase">
@@ -189,7 +189,7 @@ export default async function HomePage() {
       {/* 3. Partenaires / Clients prestigieux (affiché dès qu'au moins 1 partenaire est actif) */}
       {partners.length > 0 && (
         <section className="border-t border-cg-shellstone/80 bg-cg-swan py-16 sm:py-20">
-          <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+          <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10 2xl:max-w-[1520px] 2xl:px-12">
             <p className="text-center text-[11px] font-semibold tracking-[0.22em] text-cg-sapphire uppercase">
               Confiance &amp; Rayonnements
             </p>
@@ -225,7 +225,7 @@ export default async function HomePage() {
 
       {/* 4. Rappel Prestations vers /prestations */}
       <section className="border-t border-cg-shellstone bg-cg-royale py-20 text-cg-white sm:py-24">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-5 sm:px-8 lg:flex-row lg:items-center lg:px-10">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-5 sm:px-8 lg:flex-row lg:items-center lg:px-10 2xl:max-w-[1520px] 2xl:px-12">
           <div className="max-w-2xl">
             <p className="text-[11px] font-semibold tracking-[0.22em] text-cg-quicksand uppercase">
               Photo &amp; Vidéo

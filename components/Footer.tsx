@@ -19,7 +19,7 @@ export function Footer({
 
   return (
     <footer className="w-full border-t border-cg-shellstone bg-cg-white px-6 pt-14 pb-8 text-cg-ink">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-10 md:flex-row">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-10 md:flex-row 2xl:max-w-[1520px]">
         {/* Logo officiel CG Audiovisuel */}
         <Link
           href="/"

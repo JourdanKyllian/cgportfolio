@@ -21,9 +21,9 @@ export function HeroVideo({ mode = "image", videoSrc, posterSrc }: HeroVideoProp
   return (
     <section
       aria-label="Présentation CG Audiovisuel"
-      className="relative flex h-screen min-h-[640px] w-full items-end overflow-hidden bg-cg-black text-cg-white"
+      className="relative flex h-[100svh] min-h-[600px] max-h-[1080px] w-full items-end overflow-hidden bg-cg-black text-cg-white"
     >
-      {/* Photo N&B haute qualité par défaut (prête à basculer sur vidéo en boucle) */}
+      {/* Photo HD par défaut (prête à basculer sur vidéo en boucle) */}
       <img
         src={resolvedPoster}
         alt="Cavalier et cheval en concours de saut d'obstacles"
@@ -32,7 +32,7 @@ export function HeroVideo({ mode = "image", videoSrc, posterSrc }: HeroVideoProp
             setPosterError(true);
           }
         }}
-        className="animate-hero-drift absolute inset-0 h-full w-full object-cover object-center"
+        className="animate-hero-drift absolute inset-0 h-full w-full object-cover object-[center_35%]"
       />
 
       {showVideo && videoSrc && (
@@ -55,7 +55,7 @@ export function HeroVideo({ mode = "image", videoSrc, posterSrc }: HeroVideoProp
         className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/30 to-black/75"
       />
 
-      <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-16 sm:px-8 sm:pb-20 lg:px-10 lg:pb-24">
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-16 sm:px-8 sm:pb-20 lg:px-10 lg:pb-24 2xl:max-w-[1520px] 2xl:px-12">
         <div className="max-w-3xl">
           <p className="text-[11px] font-medium tracking-[0.26em] text-cg-quicksand uppercase sm:text-xs">
             CG Audiovisuel — Photographie &amp; Vidéo Équestre
