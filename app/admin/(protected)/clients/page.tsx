@@ -14,13 +14,12 @@ import {
   Plus,
   Search,
   Trash2,
-  Upload,
   Users,
   X,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-import { optimizeImageToWebP } from "@/lib/mediaOptimize";
-import { getMediaUrl, uploadMediaToStorage } from "@/lib/storage";
+import { PhotoDropzone } from "@/components/admin/PhotoDropzone";
+import { getMediaUrl } from "@/lib/storage";
 
 interface ClientProfile {
   id: string;
@@ -139,27 +138,6 @@ export default function AdminClientsPage() {
       active = false;
     };
   }, []);
-
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setModalError(null);
-    setIsUploadingPhoto(true);
-    try {
-      const optimized = await optimizeImageToWebP(file, 900, 0.88);
-      const res = await uploadMediaToStorage(optimized.file, "clients");
-      if ("error" in res) {
-        setModalError(res.error);
-      } else {
-        setPhotoUrl(res.publicUrl);
-      }
-    } catch {
-      setModalError("Impossible de préparer la photo pour l'envoi.");
-    } finally {
-      setIsUploadingPhoto(false);
-      e.target.value = "";
-    }
-  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -885,47 +863,20 @@ export default function AdminClientsPage() {
               )}
               <div className="grid gap-6 sm:grid-cols-12">
                 {/* Photo d'identité à gauche */}
-                <div className="space-y-2.5 sm:col-span-4">
-                  <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg border-2 border-cg-royale/25 bg-cg-royale shadow-sm">
-                    {photoUrl.trim() ? (
-                      <img
-                        src={getMediaUrl(photoUrl)}
-                        alt={name || "Aperçu"}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full flex-col items-center justify-center text-cg-quicksand/75">
-                        <span className="font-serif text-3xl font-bold text-cg-white/30">
-                          CG©
-                        </span>
-                        <span className="mt-1 text-xs font-semibold tracking-[0.2em]">
-                          {getInitials(name || "CG")}
-                        </span>
-                      </div>
-                    )}
-                    <span className="pointer-events-none absolute right-2 bottom-2 flex h-9 w-9 items-center justify-center rounded-full border border-cg-quicksand/80 bg-cg-royale/85 font-serif text-[9px] font-bold text-cg-quicksand">
-                      CG©
-                    </span>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-cg-royale bg-cg-white px-3 text-[11px] font-semibold text-cg-royale uppercase transition-colors hover:bg-cg-royale hover:text-cg-white">
-                      <Upload className="h-3.5 w-3.5" />
-                      {isUploadingPhoto ? "Envoi R2…" : "Importer photo (R2)"}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handlePhotoUpload}
-                        className="hidden"
-                      />
-                    </label>
-                    <input
-                      type="text"
-                      value={photoUrl}
-                      onChange={(e) => setPhotoUrl(e.target.value)}
-                      placeholder="https://media.cgaudiovisuel.fr/..."
-                      className="h-8 w-full rounded border border-cg-shellstone bg-cg-white px-2.5 text-[11px] text-cg-muted"
-                    />
-                  </div>
+                <div className="sm:col-span-4">
+                  <PhotoDropzone
+                    value={photoUrl}
+                    onChange={setPhotoUrl}
+                    folder="clients"
+                    label="Photo d'identité"
+                    previewAlt={name || "Aperçu client"}
+                    aspectClass="aspect-[3/4]"
+                    maxDimension={900}
+                    quality={0.88}
+                    compact
+                    onUploadingChange={setIsUploadingPhoto}
+                    onError={(msg) => setModalError(msg)}
+                  />
                 </div>
 
                 {/* Champs à droite */}

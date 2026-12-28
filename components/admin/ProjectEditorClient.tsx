@@ -18,7 +18,6 @@ import {
   Save,
   Star,
   Trash2,
-  Upload,
   Video,
   X,
 } from "lucide-react";
@@ -28,6 +27,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { MiniRichTextEditor } from "@/components/admin/MiniRichTextEditor";
 import { DynamicSocialLinks } from "@/components/admin/DynamicSocialLinks";
 import { AdminProjectEditorSkeleton } from "@/components/admin/AdminSkeletons";
+import { PhotoDropzone } from "@/components/admin/PhotoDropzone";
 import {
   getMediaUrl,
   getYoutubeEmbedUrl,
@@ -86,7 +86,6 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
   // Drag & drop des sections Détails & zones upload
   const [draggedDetailId, setDraggedDetailId] = useState<string | null>(null);
   const [dragOverDetailId, setDragOverDetailId] = useState<string | null>(null);
-  const [isDraggingCover, setIsDraggingCover] = useState(false);
   const [isDraggingPhotos, setIsDraggingPhotos] = useState(false);
 
   // Informations de base
@@ -222,41 +221,6 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
       e.preventDefault();
       addTag(tagInput);
     }
-  };
-
-  const processCoverFile = async (file: File) => {
-    setIsUploading(true);
-    const optimized = await optimizeImageToWebP(file);
-    const guard = await checkR2UploadAllowed(optimized.file.size);
-    if (!guard.allowed) {
-      setFeedback({
-        text: guard.reason || "Transfert annulé : quota R2 dépassé.",
-        type: "error",
-      });
-      setIsUploading(false);
-      return;
-    }
-    const folder = `projects/${slug || "nouveau"}`;
-    const res = await uploadMediaToStorage(optimized.file, folder);
-    if ("error" in res) {
-      setCoverUrl(URL.createObjectURL(optimized.file));
-    } else {
-      setCoverUrl(res.publicUrl);
-    }
-    if (optimized.wasConverted) {
-      setFeedback({
-        text: `Couverture optimisée en WebP (${formatBytes(optimized.originalBytes)} → ${formatBytes(optimized.optimizedBytes)}).`,
-        type: "success",
-      });
-    }
-    setIsUploading(false);
-  };
-
-  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    await processCoverFile(file);
-    e.target.value = "";
   };
 
   const addDetailBlock = () => {
@@ -830,70 +794,21 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
             </div>
 
             {/* Droite : Photo de couverture (Cloudflare R2) */}
-            <div className="flex flex-col justify-between gap-3 border-t border-cg-shellstone pt-4 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-              <div>
-                <p className="text-[10px] font-semibold tracking-[0.14em] text-cg-royale uppercase">
-                  Photo de couverture (Cloudflare R2)
-                </p>
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDraggingCover(true);
-                  }}
-                  onDragLeave={() => setIsDraggingCover(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setIsDraggingCover(false);
-                    const file = e.dataTransfer.files?.[0];
-                    if (file && file.type.startsWith("image/")) {
-                      void processCoverFile(file);
-                    }
-                  }}
-                  className={`relative mt-2 aspect-[16/10] w-full overflow-hidden border transition-colors ${
-                    isDraggingCover
-                      ? "border-2 border-dashed border-cg-royale bg-cg-royale/20"
-                      : "border-cg-shellstone bg-cg-black"
-                  }`}
-                >
-                  {coverUrl ? (
-                    <img
-                      src={getMediaUrl(coverUrl)}
-                      alt="Couverture"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full flex-col items-center justify-center gap-1 px-4 text-center text-xs text-cg-white/70">
-                      <Upload className="h-5 w-5 text-cg-quicksand" />
-                      <span>Glissez une photo ici (conversion WebP auto)</span>
-                    </div>
-                  )}
-                  {isDraggingCover && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-cg-royale/80 text-xs font-semibold tracking-[0.14em] text-cg-white uppercase">
-                      Déposez pour convertir en WebP
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-2.5">
-                <label className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 bg-cg-royale px-4 text-xs font-semibold tracking-[0.12em] text-cg-white uppercase transition-colors hover:bg-cg-sapphire">
-                  <Upload className="h-3.5 w-3.5" />
-                  {isUploading ? "Téléversement…" : "Importer une couverture"}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleCoverUpload}
-                    className="hidden"
-                  />
-                </label>
-                <input
-                  type="text"
-                  value={coverUrl}
-                  onChange={(e) => setCoverUrl(e.target.value)}
-                  placeholder="https://media.cgaudiovisuel.fr/projects/..."
-                  className="h-9 w-full border border-cg-shellstone bg-cg-swan/30 px-3 text-xs text-cg-muted focus:border-cg-royale focus:bg-cg-white focus:outline-none"
-                />
-              </div>
+            <div className="flex flex-col justify-start gap-3 border-t border-cg-shellstone pt-4 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+              <p className="text-[10px] font-semibold tracking-[0.14em] text-cg-royale uppercase">
+                Photo de couverture (Cloudflare R2)
+              </p>
+              <PhotoDropzone
+                value={coverUrl}
+                onChange={setCoverUrl}
+                folder={`projects/${slug || "nouveau"}`}
+                previewAlt="Couverture du reportage"
+                aspectClass="aspect-[16/10]"
+                onUploadingChange={setIsUploading}
+                onError={(msg) => {
+                  if (msg) setFeedback({ text: msg, type: "error" });
+                }}
+              />
             </div>
           </div>
         )}

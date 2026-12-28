@@ -9,12 +9,11 @@ import {
   Plus,
   Search,
   Trash2,
-  Upload,
   X,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-import { getMediaUrl, uploadMediaToStorage } from "@/lib/storage";
-import { optimizeImageToWebP } from "@/lib/mediaOptimize";
+import { getMediaUrl } from "@/lib/storage";
+import { PhotoDropzone } from "@/components/admin/PhotoDropzone";
 import { purgeCache } from "@/app/actions/revalidate";
 import type { PartnerItem } from "@/types";
 
@@ -58,7 +57,6 @@ export default function AdminPartenairesPage() {
   const [logoUrl, setLogoUrl] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [isVisible, setIsVisible] = useState(true);
-  const [isUploading, setIsUploading] = useState(false);
 
   const [feedback, setFeedback] = useState<{
     text: string;
@@ -193,27 +191,6 @@ export default function AdminPartenairesPage() {
     setEditingId(null);
     setEditingLinks({});
     setModalError(null);
-  };
-
-  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setModalError(null);
-    setIsUploading(true);
-    try {
-      const optimized = await optimizeImageToWebP(file, 800, 0.9);
-      const res = await uploadMediaToStorage(optimized.file, "partners");
-      if ("error" in res) {
-        setModalError(res.error);
-      } else {
-        setLogoUrl(res.publicUrl);
-      }
-    } catch {
-      setModalError("Impossible de préparer le logo pour l'envoi.");
-    } finally {
-      setIsUploading(false);
-      e.target.value = "";
-    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -573,36 +550,19 @@ export default function AdminPartenairesPage() {
                 />
               </div>
 
-              <div>
-                <label className="block text-[10px] font-semibold tracking-[0.14em] text-cg-ink uppercase">
-                  Logo (Cloudflare R2)
-                </label>
-                <div className="mt-1.5 flex items-center gap-3">
-                  {logoUrl && (
-                    <div className="flex h-10 w-16 shrink-0 items-center justify-center border border-cg-shellstone bg-cg-swan/40 p-1">
-                      <img
-                        src={getMediaUrl(logoUrl)}
-                        alt="Aperçu logo"
-                        className="max-h-full max-w-full object-contain"
-                      />
-                    </div>
-                  )}
-                  <label className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 border border-cg-royale px-3 text-xs font-semibold text-cg-royale uppercase transition-colors hover:bg-cg-royale hover:text-cg-white">
-                    <Upload className="h-3.5 w-3.5" />
-                    {isUploading
-                      ? "Upload…"
-                      : logoUrl
-                        ? "Changer le logo"
-                        : "Importer un logo"}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleLogoUpload}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-              </div>
+              <PhotoDropzone
+                value={logoUrl}
+                onChange={setLogoUrl}
+                folder="partners"
+                label="Logo (Cloudflare R2)"
+                previewAlt="Aperçu logo"
+                aspectClass="aspect-[16/7]"
+                objectFit="contain"
+                maxDimension={800}
+                quality={0.9}
+                compact
+                onError={(msg) => setModalError(msg)}
+              />
 
               <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs font-semibold text-cg-ink uppercase">
                 <input

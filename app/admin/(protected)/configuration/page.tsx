@@ -9,10 +9,9 @@ import {
   Lock,
   Save,
   ShieldCheck,
-  Upload,
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-import { getMediaUrl, uploadMediaToStorage } from "@/lib/storage";
+import { PhotoDropzone } from "@/components/admin/PhotoDropzone";
 import { purgeCache } from "@/app/actions/revalidate";
 import { DynamicSocialLinks } from "@/components/admin/DynamicSocialLinks";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/data/editorial";
@@ -92,25 +91,6 @@ export default function AdminConfigurationPage() {
     };
     void load();
   }, []);
-
-  const handleHeroUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const isVideo = file.type.startsWith("video/");
-    setIsUploadingHero(true);
-    setFeedback(null);
-
-    const res = await uploadMediaToStorage(file, "hero");
-    if ("error" in res) {
-      setFeedback({ text: res.error, type: "error" });
-    } else {
-      setHeroMediaUrl(res.publicUrl);
-      setHeroMediaKind(isVideo ? "video" : "image");
-    }
-
-    setIsUploadingHero(false);
-    e.target.value = "";
-  };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -192,8 +172,6 @@ export default function AdminConfigurationPage() {
       });
     }
   };
-
-  const heroIsVideo = isVideoMedia(heroMediaUrl, heroMediaKind);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 lg:-m-10 lg:flex lg:h-screen lg:max-w-none lg:flex-col lg:overflow-hidden lg:p-6">
@@ -281,35 +259,30 @@ export default function AdminConfigurationPage() {
         </div>
       )}
 
-      {/* ONGLET 1 : ARRIÈRE-PLAN D'ACCUEIL (1 seul upload Photo ou Vidéo) */}
+      {/* ONGLET 1 : ARRIÈRE-PLAN D'ACCUEIL (photo WebP sur Cloudflare R2) */}
       {activeTab === "hero" && (
         <form
           onSubmit={handleSaveSettings}
           className="border border-cg-shellstone bg-cg-white p-6"
         >
-          <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
             <div className="lg:col-span-7">
-              <div className="relative aspect-[16/9] w-full overflow-hidden border border-cg-shellstone bg-cg-black">
-                {heroIsVideo ? (
-                  <video
-                    src={getMediaUrl(heroMediaUrl)}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <img
-                    src={getMediaUrl(heroMediaUrl)}
-                    alt="Arrière-plan d'accueil"
-                    className="h-full w-full object-cover"
-                  />
-                )}
-                <span className="absolute top-3 left-3 bg-cg-royale/90 px-2.5 py-1 text-[10px] font-semibold tracking-[0.16em] text-cg-quicksand uppercase">
-                  {heroIsVideo ? "Vidéo en boucle" : "Photo HD"}
-                </span>
-              </div>
+              <PhotoDropzone
+                value={heroMediaUrl || "/images/hero-poster.jpg"}
+                onChange={(nextUrl) => {
+                  setHeroMediaKind("image");
+                  setHeroMediaUrl(nextUrl || "/images/hero-poster.jpg");
+                }}
+                folder="hero"
+                aspectClass="aspect-[16/9]"
+                previewAlt="Arrière-plan d'accueil"
+                resetValue="/images/hero-poster.jpg"
+                resetLabel="Image par défaut"
+                onUploadingChange={setIsUploadingHero}
+                onError={(msg) => {
+                  if (msg) setFeedback({ text: msg, type: "error" });
+                }}
+              />
             </div>
 
             <div className="space-y-4 lg:col-span-5">
@@ -318,45 +291,29 @@ export default function AdminConfigurationPage() {
                   Arrière-plan d&apos;accueil
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-cg-muted">
-                  Importez une <strong>photo</strong> ou une{" "}
-                  <strong>vidéo</strong> : le site affiche automatiquement la
-                  photo, ou la vidéo en boucle si vous importez un fichier vidéo.
+                  Déposez une photo ou cliquez sur{" "}
+                  <strong>Parcourir mes photos / fichiers</strong> depuis votre
+                  PC ou téléphone. Elle est automatiquement convertie en WebP
+                  avant l&apos;envoi vers Cloudflare R2.
+                </p>
+                <p className="mt-2 text-[11px] text-cg-muted">
+                  Astuce : l&apos;image par défaut reste affichée tant que vous
+                  n&apos;importez pas la vôtre. Les vidéos sont hébergées sur
+                  YouTube pour préserver le quota gratuit R2.
                 </p>
               </div>
 
-              <label className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 border border-cg-royale bg-cg-swan/50 px-4 text-xs font-semibold tracking-[0.12em] text-cg-royale uppercase transition-colors hover:bg-cg-royale hover:text-cg-white">
-                <Upload className="h-4 w-4" />
-                {isUploadingHero
-                  ? "Téléversement…"
-                  : "Importer une photo ou vidéo"}
-                <input
-                  type="file"
-                  accept="image/*,video/*"
-                  onChange={handleHeroUpload}
-                  className="hidden"
-                />
-              </label>
-
-              {heroMediaUrl && heroMediaUrl !== "/images/hero-poster.jpg" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHeroMediaKind("image");
-                    setHeroMediaUrl("");
-                  }}
-                  className="inline-flex h-9 w-full cursor-pointer items-center justify-center border border-cg-shellstone bg-cg-white px-4 text-[11px] font-semibold tracking-[0.1em] text-cg-muted uppercase transition-colors hover:border-cg-black hover:text-cg-black"
-                >
-                  Revenir à l&apos;image par défaut
-                </button>
-              )}
-
               <button
                 type="submit"
-                disabled={isSaving}
+                disabled={isSaving || isUploadingHero}
                 className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 bg-cg-royale px-6 text-xs font-semibold tracking-[0.14em] text-cg-white uppercase transition-colors hover:bg-cg-sapphire disabled:opacity-60"
               >
                 <Save className="h-4 w-4" />
-                {isSaving ? "Enregistrement…" : "Enregistrer l'arrière-plan"}
+                {isSaving
+                  ? "Enregistrement…"
+                  : isUploadingHero
+                    ? "Envoi en cours…"
+                    : "Enregistrer l'arrière-plan"}
               </button>
             </div>
           </div>
