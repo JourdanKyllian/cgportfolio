@@ -10,26 +10,42 @@ export interface Discipline {
 
 export interface ProjectMedia {
   id: number;
-  project_id: number;
+  project_id?: number;
+  section_id?: number;
   media_type: "image" | "video";
   storage_path: string;
   public_url: string;
   caption: string;
   alt_text: string;
-  ordre: number;
+  ordre?: number;
+  display_order?: number;
   created_at?: string;
+}
+
+export interface ProjectSection {
+  id: number;
+  project_id?: number;
+  title: string;
+  description: string;
+  youtube_url?: string | null;
+  display_order: number;
+  created_at?: string;
+  project_media?: ProjectMedia[];
 }
 
 export interface Project {
   id: number;
   user_id: string;
-  discipline_id: number | null;
+  discipline_id?: number | null;
+  category_id?: number | null;
   title: string;
   slug: string;
   location: string;
   event_date: string;
   summary: string;
   description: string;
+  tags?: string;
+  social_links?: Record<string, string>;
   cover_url: string;
   is_published: boolean;
   is_featured: boolean;
@@ -38,6 +54,7 @@ export interface Project {
   updated_at?: string;
   discipline?: Pick<Discipline, "id" | "name" | "slug"> | null;
   project_media?: ProjectMedia[];
+  project_sections?: ProjectSection[];
 }
 
 export interface ServiceItem {

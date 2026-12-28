@@ -20,13 +20,20 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 
 type MissionStatus = "prospect" | "en_cours" | "facturee" | "annulee";
 type PaymentMethod = "especes" | "cheque" | "virement";
 
+interface ClientOption {
+  id: string;
+  name: string;
+}
+
 interface MissionItem {
   id: number;
+  client_id: string | null;
   client_name: string;
   title: string;
   category: string;
@@ -36,6 +43,47 @@ interface MissionItem {
   payment_method: PaymentMethod;
   planned_date: string;
   notes: string;
+}
+
+function normalizeMission(
+  row: Record<string, unknown>,
+  clientsById: Map<string, string>
+): MissionItem {
+  const clientObj =
+    row.client && typeof row.client === "object"
+      ? (row.client as Record<string, unknown>)
+      : null;
+  const clientId = typeof row.client_id === "string" ? row.client_id : null;
+  const rawPayment = row.payment_method;
+  const paymentMethod: PaymentMethod =
+    rawPayment === "especes" || rawPayment === "cheque"
+      ? rawPayment
+      : "virement";
+  const rawStatus = row.status;
+  const status: MissionStatus =
+    rawStatus === "en_cours" ||
+    rawStatus === "facturee" ||
+    rawStatus === "annulee"
+      ? rawStatus
+      : "prospect";
+
+  return {
+    id: Number(row.id),
+    client_id: clientId,
+    client_name:
+      (typeof clientObj?.name === "string" ? clientObj.name : "") ||
+      (clientId ? clientsById.get(clientId) ?? "" : "") ||
+      "Client",
+    title: typeof row.title === "string" ? row.title : "",
+    category: typeof row.category === "string" ? row.category : "Autre",
+    status,
+    budget_cents: Number(row.budget_cents ?? 0),
+    deposit_cents: Number(row.deposit_cents ?? 0),
+    payment_method: paymentMethod,
+    planned_date:
+      typeof row.planned_date === "string" ? row.planned_date : "",
+    notes: typeof row.notes === "string" ? row.notes : "",
+  };
 }
 
 const CATEGORIES = [
@@ -83,8 +131,6 @@ const STATUS_META: Record<
   },
 };
 
-const INITIAL_MISSIONS: MissionItem[] = [];
-
 function applyNetFactor(cents: number): number {
   return Math.round(cents * 0.75);
 }
@@ -97,7 +143,8 @@ function formatEuros(cents: number): string {
 }
 
 export default function AdminComptabilitePage() {
-  const [missions, setMissions] = useState<MissionItem[]>(INITIAL_MISSIONS);
+  const [missions, setMissions] = useState<MissionItem[]>([]);
+  const [clientOptions, setClientOptions] = useState<ClientOption[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | MissionStatus>("all");
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
@@ -124,6 +171,41 @@ export default function AdminComptabilitePage() {
   const [notes, setNotes] = useState("");
 
   const importInputRef = useRef<HTMLInputElement>(null);
+
+  // Chargement réel depuis Supabase (client_missions + clients)
+  useEffect(() => {
+    let active = true;
+    const loadData = async () => {
+      if (!isSupabaseConfigured() || !supabase) return;
+      const [{ data: cData }, { data: mData, error: mErr }] = await Promise.all([
+        supabase.from("clients").select("id, name").order("name", { ascending: true }),
+        supabase
+          .from("client_missions")
+          .select("*, client:client_id(id, name)")
+          .order("planned_date", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false }),
+      ]);
+
+      if (!active) return;
+      const clientsList = (cData ?? []) as ClientOption[];
+      setClientOptions(clientsList);
+      const map = new Map(clientsList.map((c) => [c.id, c.name]));
+
+      if (mErr) {
+        setFeedback(`Erreur chargement : ${mErr.message}`);
+      } else if (mData) {
+        setMissions(
+          mData.map((row) =>
+            normalizeMission(row as Record<string, unknown>, map)
+          )
+        );
+      }
+    };
+    void loadData();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Import d'un brouillon envoyé depuis la calculatrice Prestations
   useEffect(() => {
@@ -241,33 +323,104 @@ export default function AdminComptabilitePage() {
     setShowModal(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    const budgetCents = Math.round((Number(budgetEuros) || 0) * 100);
-    const depositCents = Math.round((Number(depositEuros) || 0) * 100);
-    if (!clientName.trim() || !title.trim()) return;
+  const resolveClientId = (rawName: string): string | null => {
+    const q = rawName.trim().toLowerCase();
+    if (!q) return null;
+    const match = clientOptions.find((c) => c.name.trim().toLowerCase() === q);
+    return match?.id ?? null;
+  };
 
-    const item: MissionItem = {
-      id: editingId ?? Date.now(),
-      client_name: clientName.trim(),
-      title: title.trim(),
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const budgetCents = Math.max(0, Math.round((Number(budgetEuros) || 0) * 100));
+    const depositCents = Math.max(0, Math.round((Number(depositEuros) || 0) * 100));
+    const trimmedClient = clientName.trim();
+    const trimmedTitle = title.trim();
+    if (!trimmedClient || !trimmedTitle) return;
+
+    if (!isSupabaseConfigured() || !supabase) {
+      setFeedback("Base de données non configurée.");
+      return;
+    }
+
+    const { data: authData } = await supabase.auth.getUser();
+    const userId = authData.user?.id;
+    if (!userId) {
+      setFeedback("Session expirée. Veuillez vous reconnecter.");
+      return;
+    }
+
+    const matchedClientId = resolveClientId(trimmedClient);
+    const rawNotes = notes.trim();
+    const finalNotes =
+      !matchedClientId && trimmedClient && !rawNotes.includes(trimmedClient)
+        ? rawNotes
+          ? `Client : ${trimmedClient}\n${rawNotes}`
+          : `Client : ${trimmedClient}`
+        : rawNotes;
+
+    const payload = {
+      user_id: userId,
+      client_id: matchedClientId,
+      title: trimmedTitle,
       category,
       status,
       budget_cents: budgetCents,
       deposit_cents: depositCents,
       payment_method: paymentMethod,
-      planned_date: plannedDate,
-      notes: notes.trim(),
+      planned_date: plannedDate || null,
+      notes: finalNotes || null,
     };
 
+    const clientsById = new Map(clientOptions.map((c) => [c.id, c.name]));
+
     if (editingId) {
-      setMissions((prev) => prev.map((m) => (m.id === editingId ? item : m)));
+      const { data, error } = await supabase
+        .from("client_missions")
+        .update(payload)
+        .eq("id", editingId)
+        .select("*, client:client_id(id, name)")
+        .single();
+
+      if (error || !data) {
+        setFeedback(`Erreur : ${error?.message || "Mise à jour impossible."}`);
+        return;
+      }
+      const updated = normalizeMission(data as Record<string, unknown>, clientsById);
+      if (!updated.client_id) updated.client_name = trimmedClient;
+      setMissions((prev) => prev.map((m) => (m.id === editingId ? updated : m)));
       setFeedback("Mission mise à jour.");
     } else {
-      setMissions((prev) => [item, ...prev]);
+      const { data, error } = await supabase
+        .from("client_missions")
+        .insert([payload])
+        .select("*, client:client_id(id, name)")
+        .single();
+
+      if (error || !data) {
+        setFeedback(`Erreur : ${error?.message || "Création impossible."}`);
+        return;
+      }
+      const created = normalizeMission(data as Record<string, unknown>, clientsById);
+      if (!created.client_id) created.client_name = trimmedClient;
+      setMissions((prev) => [created, ...prev]);
       setFeedback("Mission ajoutée.");
     }
     setShowModal(false);
+  };
+
+  const handleDeleteMission = async (id: number) => {
+    if (!isSupabaseConfigured() || !supabase) {
+      setFeedback("Base de données non configurée.");
+      return;
+    }
+    const { error } = await supabase.from("client_missions").delete().eq("id", id);
+    if (error) {
+      setFeedback(`Erreur suppression : ${error.message}`);
+      return;
+    }
+    setMissions((prev) => prev.filter((x) => x.id !== id));
+    setFeedback("Mission supprimée.");
   };
 
   // Export CSV (format UTF-8 BOM + séparateur ;)
@@ -325,30 +478,85 @@ export default function AdminComptabilitePage() {
       return;
     }
 
-    const imported: MissionItem[] = [];
+    const importedRows: Array<{
+      client_name: string;
+      client_id: string | null;
+      title: string;
+      category: string;
+      status: MissionStatus;
+      budget_cents: number;
+      deposit_cents: number;
+      payment_method: PaymentMethod;
+      planned_date: string | null;
+      notes: string | null;
+    }> = [];
     for (let i = 1; i < lines.length; i++) {
       const cols = lines[i]
         .split(";")
         .map((c) => c.replace(/^"|"$/g, "").replace(/""/g, '"').trim());
       if (!cols[0] || !cols[1]) continue;
-      imported.push({
-        id: Date.now() + i,
+      importedRows.push({
         client_name: cols[0],
+        client_id: resolveClientId(cols[0]),
         title: cols[1],
         category: cols[2] || "Autre",
         status: "prospect",
-        budget_cents: Math.round((parseFloat(cols[4]) || 0) * 100),
-        deposit_cents: Math.round((parseFloat(cols[5]) || 0) * 100),
+        budget_cents: Math.max(0, Math.round((parseFloat(cols[4]) || 0) * 100)),
+        deposit_cents: Math.max(0, Math.round((parseFloat(cols[5]) || 0) * 100)),
         payment_method:
           cols[6] === "especes" || cols[6] === "cheque" ? cols[6] : "virement",
-        planned_date: cols[7] || "",
-        notes: cols[8] || "",
+        planned_date: cols[7] || null,
+        notes: cols[8] || null,
       });
     }
 
-    if (imported.length > 0) {
-      setMissions((prev) => [...imported, ...prev]);
-      setFeedback(`${imported.length} ligne(s) importée(s) depuis le CSV.`);
+    if (importedRows.length > 0) {
+      if (!isSupabaseConfigured() || !supabase) {
+        setFeedback("Base de données non configurée.");
+        e.target.value = "";
+        return;
+      }
+      const { data: authData } = await supabase.auth.getUser();
+      const userId = authData.user?.id;
+      if (!userId) {
+        setFeedback("Session expirée. Veuillez vous reconnecter.");
+        e.target.value = "";
+        return;
+      }
+      const { data, error } = await supabase
+        .from("client_missions")
+        .insert(
+          importedRows.map((row) => ({
+            user_id: userId,
+            client_id: row.client_id,
+            title: row.title,
+            category: row.category,
+            status: row.status,
+            budget_cents: row.budget_cents,
+            deposit_cents: row.deposit_cents,
+            payment_method: row.payment_method,
+            planned_date: row.planned_date,
+            notes: row.client_id
+              ? row.notes
+              : row.notes
+                ? `Client : ${row.client_name}\n${row.notes}`
+                : `Client : ${row.client_name}`,
+          }))
+        )
+        .select("*, client:client_id(id, name)");
+
+      if (error || !data) {
+        setFeedback(`Erreur import CSV : ${error?.message || "échec."}`);
+      } else {
+        const clientsById = new Map(clientOptions.map((c) => [c.id, c.name]));
+        const created = data.map((r, idx) => {
+          const norm = normalizeMission(r as Record<string, unknown>, clientsById);
+          if (!norm.client_id) norm.client_name = importedRows[idx]?.client_name || "Client";
+          return norm;
+        });
+        setMissions((prev) => [...created, ...prev]);
+        setFeedback(`${created.length} ligne(s) importée(s) et enregistrée(s).`);
+      }
     }
     e.target.value = "";
   };
@@ -829,9 +1037,7 @@ export default function AdminComptabilitePage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      setMissions((prev) => prev.filter((x) => x.id !== m.id))
-                    }
+                    onClick={() => void handleDeleteMission(m.id)}
                     className="inline-flex h-8 w-8 items-center justify-center border border-red-200 text-red-700 hover:bg-red-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" />

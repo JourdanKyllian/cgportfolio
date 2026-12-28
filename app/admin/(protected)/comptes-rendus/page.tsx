@@ -12,19 +12,52 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import CompteRenduDocumentEditor from "@/components/admin/CompteRenduDocumentEditor";
+
+interface ClientOption {
+  id: string;
+  name: string;
+  company: string;
+}
 
 interface CompteRenduItem {
   id: number;
   title: string;
+  client_id: string | null;
   client_name: string | null;
   content_html: string;
   updated_at: string;
 }
 
-const CLIENT_OPTIONS: { id: number; name: string; company: string }[] = [];
+function normalizeReport(
+  row: Record<string, unknown>,
+  clientsById: Map<string, string>
+): CompteRenduItem {
+  const clientId = typeof row.client_id === "string" ? row.client_id : null;
+  const clientObj =
+    row.client && typeof row.client === "object"
+      ? (row.client as Record<string, unknown>)
+      : null;
+  const labelFromJoin =
+    typeof clientObj?.name === "string"
+      ? clientObj.company
+        ? `${clientObj.name} (${String(clientObj.company)})`
+        : clientObj.name
+      : null;
 
-const INITIAL_DOCS: CompteRenduItem[] = [];
+  return {
+    id: Number(row.id),
+    title: typeof row.title === "string" ? row.title : "Sans titre",
+    client_id: clientId,
+    client_name: labelFromJoin ?? (clientId ? clientsById.get(clientId) ?? null : null),
+    content_html: typeof row.content_html === "string" ? row.content_html : "",
+    updated_at:
+      typeof row.updated_at === "string"
+        ? row.updated_at
+        : new Date().toISOString(),
+  };
+}
 
 function formatDateShort(iso: string): string {
   const d = new Date(iso);
@@ -41,6 +74,7 @@ function normalizeSearch(str: string): string {
 
 interface SearchableClientSelectProps {
   readonly value: string;
+  readonly clientOptions: readonly ClientOption[];
   readonly onChange: (nextValue: string) => void;
   readonly emptyLabel: string;
   readonly buttonClassName?: string;
@@ -49,6 +83,7 @@ interface SearchableClientSelectProps {
 
 function SearchableClientSelect({
   value,
+  clientOptions,
   onChange,
   emptyLabel,
   buttonClassName = "",
@@ -90,10 +125,10 @@ function SearchableClientSelect({
   const q = normalizeSearch(query.trim());
   const options = useMemo(
     () =>
-      CLIENT_OPTIONS.map((c) =>
-        c.company ? `${c.name} (${c.company})` : c.name
-      ).filter((label) => !q || normalizeSearch(label).includes(q)),
-    [q]
+      clientOptions
+        .map((c) => (c.company ? `${c.name} (${c.company})` : c.name))
+        .filter((label) => !q || normalizeSearch(label).includes(q)),
+    [clientOptions, q]
   );
 
   return (
@@ -192,10 +227,12 @@ function SearchableClientSelect({
 }
 
 export default function AdminComptesRendusPage() {
-  const [docs, setDocs] = useState<CompteRenduItem[]>(INITIAL_DOCS);
+  const [docs, setDocs] = useState<CompteRenduItem[]>([]);
+  const [clientOptions, setClientOptions] = useState<ClientOption[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [saveState, setSaveState] = useState<"saved" | "saving">("saved");
+  const saveTimerRef = useRef<number | null>(null);
 
   // Modale création
   const [showCreate, setShowCreate] = useState(false);
@@ -208,6 +245,103 @@ export default function AdminComptesRendusPage() {
 
   // Modale suppression
   const [deleteTarget, setDeleteTarget] = useState<CompteRenduItem | null>(null);
+
+  const loadReports = async () => {
+    if (!isSupabaseConfigured() || !supabase) return;
+    const [{ data: cData }, { data: rData }] = await Promise.all([
+      supabase
+        .from("clients")
+        .select("id, name, company")
+        .order("name", { ascending: true }),
+      supabase
+        .from("reports")
+        .select("*, client:client_id(id, name, company)")
+        .order("updated_at", { ascending: false }),
+    ]);
+
+    const clientsList: ClientOption[] = (cData ?? []).map((c) => ({
+      id: String(c.id),
+      name: String(c.name ?? ""),
+      company: typeof c.company === "string" ? c.company : "",
+    }));
+    setClientOptions(clientsList);
+
+    const map = new Map(
+      clientsList.map((c) => [
+        c.id,
+        c.company ? `${c.name} (${c.company})` : c.name,
+      ])
+    );
+
+    if (rData) {
+      const normalized = rData.map((row) =>
+        normalizeReport(row as Record<string, unknown>, map)
+      );
+      setDocs(normalized);
+      setSelectedId((prev) =>
+        prev && normalized.some((d) => d.id === prev)
+          ? prev
+          : normalized[0]?.id ?? null
+      );
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    const init = async () => {
+      if (!isSupabaseConfigured() || !supabase) return;
+      const [{ data: cData }, { data: rData }] = await Promise.all([
+        supabase
+          .from("clients")
+          .select("id, name, company")
+          .order("name", { ascending: true }),
+        supabase
+          .from("reports")
+          .select("*, client:client_id(id, name, company)")
+          .order("updated_at", { ascending: false }),
+      ]);
+
+      if (!active) return;
+      const clientsList: ClientOption[] = (cData ?? []).map((c) => ({
+        id: String(c.id),
+        name: String(c.name ?? ""),
+        company: typeof c.company === "string" ? c.company : "",
+      }));
+      setClientOptions(clientsList);
+
+      const map = new Map(
+        clientsList.map((c) => [
+          c.id,
+          c.company ? `${c.name} (${c.company})` : c.name,
+        ])
+      );
+
+      if (rData) {
+        const normalized = rData.map((row) =>
+          normalizeReport(row as Record<string, unknown>, map)
+        );
+        setDocs(normalized);
+        setSelectedId((prev) =>
+          prev && normalized.some((d) => d.id === prev)
+            ? prev
+            : normalized[0]?.id ?? null
+        );
+      }
+    };
+    void init();
+    return () => {
+      active = false;
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, []);
+
+  const findClientIdByLabel = (label: string): string | null => {
+    if (!label) return null;
+    const match = clientOptions.find(
+      (c) => (c.company ? `${c.name} (${c.company})` : c.name) === label
+    );
+    return match?.id ?? null;
+  };
 
   const filteredDocs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -226,42 +360,86 @@ export default function AdminComptesRendusPage() {
 
   const handleContentChange = (nextHtml: string) => {
     if (!activeDoc) return;
+    const targetId = activeDoc.id;
+    const nowIso = new Date().toISOString();
     setSaveState("saving");
     setDocs((prev) =>
       prev.map((d) =>
-        d.id === activeDoc.id
-          ? { ...d, content_html: nextHtml, updated_at: new Date().toISOString() }
+        d.id === targetId
+          ? { ...d, content_html: nextHtml, updated_at: nowIso }
           : d
       )
     );
-    window.setTimeout(() => setSaveState("saved"), 250);
+
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(async () => {
+      if (!isSupabaseConfigured() || !supabase) {
+        setSaveState("saved");
+        return;
+      }
+      await supabase
+        .from("reports")
+        .update({ content_html: nextHtml, updated_at: new Date().toISOString() })
+        .eq("id", targetId);
+      setSaveState("saved");
+    }, 600);
   };
 
-  const handleClientChange = (nextClient: string) => {
+  const handleClientChange = async (nextClient: string) => {
     if (!activeDoc) return;
+    const clientId = findClientIdByLabel(nextClient);
+    const nowIso = new Date().toISOString();
+    setSaveState("saving");
     setDocs((prev) =>
       prev.map((d) =>
         d.id === activeDoc.id
           ? {
               ...d,
+              client_id: clientId,
               client_name: nextClient || null,
-              updated_at: new Date().toISOString(),
+              updated_at: nowIso,
             }
           : d
       )
     );
+    if (isSupabaseConfigured() && supabase) {
+      await supabase
+        .from("reports")
+        .update({ client_id: clientId, updated_at: nowIso })
+        .eq("id", activeDoc.id);
+    }
+    setSaveState("saved");
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim()) return;
-    const created: CompteRenduItem = {
-      id: Date.now(),
-      title: newTitle.trim(),
-      client_name: newClient || null,
-      content_html: "",
-      updated_at: new Date().toISOString(),
-    };
+    if (!newTitle.trim() || !isSupabaseConfigured() || !supabase) return;
+    const { data: authData } = await supabase.auth.getUser();
+    const userId = authData.user?.id;
+    if (!userId) return;
+
+    const clientId = findClientIdByLabel(newClient);
+    const { data, error } = await supabase
+      .from("reports")
+      .insert([
+        {
+          user_id: userId,
+          client_id: clientId,
+          title: newTitle.trim(),
+          content_html: "",
+        },
+      ])
+      .select("*, client:client_id(id, name, company)")
+      .single();
+
+    if (error || !data) return;
+    const map = new Map(
+      clientOptions.map((c) => [
+        c.id,
+        c.company ? `${c.name} (${c.company})` : c.name,
+      ])
+    );
+    const created = normalizeReport(data as Record<string, unknown>, map);
     setDocs((prev) => [created, ...prev]);
     setSelectedId(created.id);
     setNewTitle("");
@@ -269,19 +447,32 @@ export default function AdminComptesRendusPage() {
     setShowCreate(false);
   };
 
-  const handleRename = (e: React.FormEvent) => {
+  const handleRename = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!renameTarget || !renameTitle.trim()) return;
+    if (!renameTarget || !renameTitle.trim() || !isSupabaseConfigured() || !supabase) {
+      return;
+    }
+    const nextTitle = renameTitle.trim();
+    const { error } = await supabase
+      .from("reports")
+      .update({ title: nextTitle, updated_at: new Date().toISOString() })
+      .eq("id", renameTarget.id);
+    if (error) return;
     setDocs((prev) =>
       prev.map((d) =>
-        d.id === renameTarget.id ? { ...d, title: renameTitle.trim() } : d
+        d.id === renameTarget.id ? { ...d, title: nextTitle } : d
       )
     );
     setRenameTarget(null);
   };
 
-  const handleDelete = () => {
-    if (!deleteTarget) return;
+  const handleDelete = async () => {
+    if (!deleteTarget || !isSupabaseConfigured() || !supabase) return;
+    const { error } = await supabase
+      .from("reports")
+      .delete()
+      .eq("id", deleteTarget.id);
+    if (error) return;
     const remaining = docs.filter((d) => d.id !== deleteTarget.id);
     setDocs(remaining);
     if (selectedId === deleteTarget.id) {
@@ -302,7 +493,7 @@ export default function AdminComptesRendusPage() {
             </h1>
             <button
               type="button"
-              onClick={() => setSaveState("saved")}
+              onClick={() => void loadReports()}
               title="Rafraîchir"
               className="p-1.5 text-cg-muted transition-colors hover:bg-cg-swan hover:text-cg-royale"
             >
@@ -426,6 +617,7 @@ export default function AdminComptesRendusPage() {
               <div className="flex items-center gap-3">
                 <SearchableClientSelect
                   value={activeDoc.client_name ?? ""}
+                  clientOptions={clientOptions}
                   onChange={handleClientChange}
                   emptyLabel="Aucun client lié"
                   align="right"
@@ -487,6 +679,7 @@ export default function AdminComptesRendusPage() {
                 </label>
                 <SearchableClientSelect
                   value={newClient}
+                  clientOptions={clientOptions}
                   onChange={setNewClient}
                   emptyLabel="Aucun client lié"
                   buttonClassName="mt-1 h-10 w-full border border-cg-shellstone bg-cg-swan/40 px-3 text-sm text-cg-ink"

@@ -21,23 +21,53 @@ interface ProjectDetailClientProps {
 }
 
 export function ProjectDetailClient({ project }: ProjectDetailClientProps) {
+  const sectionMedia: ProjectMedia[] = (() => {
+    const sections = [...(project.project_sections ?? [])].sort(
+      (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0)
+    );
+    const items: ProjectMedia[] = [];
+    for (const sec of sections) {
+      if (sec.youtube_url?.trim()) {
+        items.push({
+          id: -sec.id,
+          section_id: sec.id,
+          media_type: "video",
+          storage_path: "",
+          public_url: sec.youtube_url.trim(),
+          caption: sec.title,
+          alt_text: sec.title || project.title,
+          display_order: sec.display_order,
+        });
+      }
+      const imgs = [...(sec.project_media ?? [])].sort(
+        (a, b) =>
+          (a.display_order ?? a.ordre ?? 0) - (b.display_order ?? b.ordre ?? 0)
+      );
+      items.push(...imgs);
+    }
+    return items;
+  })();
+
   const mediaList: ProjectMedia[] =
-    project.project_media && project.project_media.length > 0
-      ? project.project_media
-      : project.cover_url
-        ? [
-            {
-              id: 0,
-              project_id: project.id,
-              media_type: "image",
-              storage_path: "",
-              public_url: project.cover_url,
-              caption: project.title,
-              alt_text: project.title,
-              ordre: 1,
-            },
-          ]
-        : [];
+    sectionMedia.length > 0
+      ? sectionMedia
+      : project.project_media && project.project_media.length > 0
+        ? project.project_media
+        : project.cover_url
+          ? [
+              {
+                id: 0,
+                project_id: project.id,
+                media_type: "image",
+                storage_path: "",
+                public_url: project.cover_url,
+                caption: project.title,
+                alt_text: project.title,
+                ordre: 1,
+                display_order: 1,
+              },
+            ]
+          : [];
 
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const activeMedia =

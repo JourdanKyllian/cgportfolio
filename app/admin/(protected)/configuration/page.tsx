@@ -102,9 +102,7 @@ export default function AdminConfigurationPage() {
 
     const res = await uploadMediaToStorage(file, "hero");
     if ("error" in res) {
-      // Mode aperçu frontend : aperçu local immédiat (photo ou vidéo)
-      setHeroMediaUrl(URL.createObjectURL(file));
-      setHeroMediaKind(isVideo ? "video" : "image");
+      setFeedback({ text: res.error, type: "error" });
     } else {
       setHeroMediaUrl(res.publicUrl);
       setHeroMediaKind(isVideo ? "video" : "image");

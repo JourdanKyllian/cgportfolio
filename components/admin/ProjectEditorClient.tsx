@@ -128,7 +128,9 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
       if (!isNew && projectId) {
         const { data: projData, error } = await supabase
           .from("projects")
-          .select("*")
+          .select(
+            "*, project_sections(id, title, description, youtube_url, display_order, project_media(id, media_type, storage_path, public_url, caption, alt_text, display_order))"
+          )
           .eq("id", projectId)
           .single();
 
@@ -141,38 +143,55 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
         setTitle(p.title);
         setSlug(p.slug);
         setSlugEditedManually(true);
-        setDisciplineId(p.discipline_id ? String(p.discipline_id) : "");
+        const catId = p.category_id ?? p.discipline_id;
+        setDisciplineId(catId ? String(catId) : "");
         setLocation(p.location || "");
         setEventDate(p.event_date || "");
         setSummary(p.summary || "");
         setDescription(p.description || "");
+        setTags(
+          p.tags
+            ? p.tags
+                .split(",")
+                .map((t) => t.trim())
+                .filter(Boolean)
+            : []
+        );
+        if (
+          p.social_links &&
+          typeof p.social_links === "object" &&
+          !Array.isArray(p.social_links)
+        ) {
+          setSocialLinks(p.social_links);
+        }
         setCoverUrl(p.cover_url || "");
         setVisibility(p.is_published ? "public" : "inactif");
         setIsFeatured(p.is_featured);
 
-        const media = [...(p.project_media ?? [])].sort(
-          (a, b) => a.ordre - b.ordre
+        const loadedSections = [...(p.project_sections ?? [])].sort(
+          (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0)
         );
-        const videoMedia = media.find((m) => m.media_type === "video");
-        const imageMedia: DetailPhoto[] = media
-          .filter((m) => m.media_type === "image")
-          .map((m, idx) => ({
-            id: `photo-${m.id}-${idx}`,
-            url: m.public_url,
-            storagePath: m.storage_path,
-            caption: m.caption,
+        if (loadedSections.length > 0) {
+          const blocks: ProjectDetailBlock[] = loadedSections.map((sec, sIdx) => ({
+            id: `detail-${sec.id}-${sIdx}`,
+            title: sec.title || `Section ${sIdx + 1}`,
+            description: sec.description || "",
+            youtubeUrl: sec.youtube_url || "",
+            photos: [...(sec.project_media ?? [])]
+              .sort(
+                (a, b) =>
+                  (a.display_order ?? a.ordre ?? 0) -
+                  (b.display_order ?? b.ordre ?? 0)
+              )
+              .map((m, idx) => ({
+                id: `photo-${m.id}-${idx}`,
+                url: m.public_url,
+                storagePath: m.storage_path,
+                caption: m.caption,
+              })),
           }));
-
-        if (videoMedia || imageMedia.length > 0) {
-          const block: ProjectDetailBlock = {
-            id: "detail-1",
-            title: videoMedia ? "Vidéothèque & Photos" : "Galerie photo",
-            description: "",
-            youtubeUrl: videoMedia?.public_url ?? "",
-            photos: imageMedia,
-          };
-          setDetails([block]);
-          setActiveDetailId(block.id);
+          setDetails(blocks);
+          setActiveDetailId(blocks[0].id);
         }
       }
 
@@ -403,6 +422,8 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
       event_date: eventDate.trim(),
       summary: summary.trim(),
       description: description.trim(),
+      tags: tags.join(", "),
+      social_links: socialLinks,
       cover_url: coverUrl.trim(),
       is_published: visibility === "public",
       is_featured: isFeatured,
@@ -441,49 +462,72 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
     }
 
     if (savedProjectId) {
-      await supabase
-        .from("project_media")
+      // Supprime les anciennes sections (cascade automatique sur project_media)
+      const { error: delSecErr } = await supabase
+        .from("project_sections")
         .delete()
         .eq("project_id", savedProjectId);
 
-      const mediaRows: Array<{
-        project_id: number;
-        media_type: "image" | "video";
-        storage_path: string;
-        public_url: string;
-        caption: string;
-        alt_text: string;
-        ordre: number;
-      }> = [];
+      if (delSecErr) {
+        setFeedback({
+          text: `Erreur sections : ${delSecErr.message}`,
+          type: "error",
+        });
+        setIsSaving(false);
+        return;
+      }
 
-      let orderIdx = 1;
-      for (const detail of details) {
-        if (detail.youtubeUrl.trim()) {
-          mediaRows.push({
-            project_id: savedProjectId,
-            media_type: "video",
-            storage_path: "",
-            public_url: detail.youtubeUrl.trim(),
-            caption: detail.title,
-            alt_text: detail.title,
-            ordre: orderIdx++,
+      for (let sIdx = 0; sIdx < details.length; sIdx++) {
+        const detail = details[sIdx];
+        const { data: insertedSec, error: insSecErr } = await supabase
+          .from("project_sections")
+          .insert([
+            {
+              project_id: savedProjectId,
+              title: detail.title.trim(),
+              description: detail.description.trim(),
+              youtube_url: detail.youtubeUrl.trim() || null,
+              display_order: sIdx + 1,
+            },
+          ])
+          .select("id")
+          .single();
+
+        if (insSecErr || !insertedSec) {
+          setFeedback({
+            text:
+              insSecErr?.message ||
+              "Impossible d'enregistrer une section du projet.",
+            type: "error",
           });
+          setIsSaving(false);
+          return;
         }
-        for (const photo of detail.photos) {
-          mediaRows.push({
-            project_id: savedProjectId,
-            media_type: "image",
+
+        if (detail.photos.length > 0) {
+          const mediaRows = detail.photos.map((photo, pIdx) => ({
+            section_id: insertedSec.id,
+            media_type: "image" as const,
             storage_path: photo.storagePath,
             public_url: photo.url,
             caption: photo.caption || detail.title,
             alt_text: photo.caption || title,
-            ordre: orderIdx++,
-          });
-        }
-      }
+            display_order: pIdx + 1,
+          }));
 
-      if (mediaRows.length > 0) {
-        await supabase.from("project_media").insert(mediaRows);
+          const { error: insMediaErr } = await supabase
+            .from("project_media")
+            .insert(mediaRows);
+
+          if (insMediaErr) {
+            setFeedback({
+              text: `Erreur médias : ${insMediaErr.message}`,
+              type: "error",
+            });
+            setIsSaving(false);
+            return;
+          }
+        }
       }
     }
 

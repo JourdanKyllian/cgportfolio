@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   Download,
@@ -11,8 +11,24 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
 type GiftCardStatus = "stock" | "active" | "used" | "cancelled";
+type DbGiftCardStatus = "disponible" | "vendue" | "utilisee" | "annulee";
+
+const STATUS_TO_DB: Record<GiftCardStatus, DbGiftCardStatus> = {
+  stock: "disponible",
+  active: "vendue",
+  used: "utilisee",
+  cancelled: "annulee",
+};
+
+const DB_TO_STATUS: Record<string, GiftCardStatus> = {
+  disponible: "stock",
+  vendue: "active",
+  utilisee: "used",
+  annulee: "cancelled",
+};
 
 interface GiftCardItem {
   id: number;
@@ -25,14 +41,30 @@ interface GiftCardItem {
   sold_at: string;
 }
 
+function normalizeGiftCard(row: Record<string, unknown>): GiftCardItem {
+  const soldAtRaw = typeof row.sold_at === "string" ? row.sold_at : "";
+  const soldAtLabel = soldAtRaw
+    ? new Date(soldAtRaw).toLocaleDateString("fr-FR")
+    : "—";
+  return {
+    id: Number(row.id),
+    code: typeof row.code === "string" ? row.code : "",
+    status: DB_TO_STATUS[String(row.status)] ?? "stock",
+    amount_cents: Number(row.amount_cents ?? 0),
+    buyer_name: typeof row.buyer_name === "string" ? row.buyer_name : "",
+    recipient_name:
+      typeof row.recipient_name === "string" ? row.recipient_name : "",
+    used_for: typeof row.used_for === "string" ? row.used_for : "",
+    sold_at: soldAtLabel,
+  };
+}
+
 const STATUS_META: Record<GiftCardStatus, { label: string; cls: string }> = {
   stock: { label: "En stock", cls: "border-cg-shellstone bg-cg-swan text-cg-muted" },
   active: { label: "Active", cls: "border-cg-royale/30 bg-cg-royale/10 text-cg-royale" },
   used: { label: "Utilisée", cls: "border-emerald-300 bg-emerald-50 text-emerald-800" },
   cancelled: { label: "Annulée", cls: "border-red-200 bg-red-50 text-red-700" },
 };
-
-const INITIAL_CARDS: GiftCardItem[] = [];
 
 function formatEuros(cents: number): string {
   return `${(cents / 100).toLocaleString("fr-FR", {
@@ -42,7 +74,11 @@ function formatEuros(cents: number): string {
 }
 
 export default function AdminCartesCadeauxPage() {
-  const [cards, setCards] = useState<GiftCardItem[]>(INITIAL_CARDS);
+  const [cards, setCards] = useState<GiftCardItem[]>([]);
+  const [feedback, setFeedback] = useState<{
+    text: string;
+    type: "success" | "error";
+  } | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | GiftCardStatus>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [showBatchModal, setShowBatchModal] = useState(false);
@@ -53,6 +89,33 @@ export default function AdminCartesCadeauxPage() {
   const [buyerName, setBuyerName] = useState("");
   const [recipientName, setRecipientName] = useState("");
   const [amountEuros, setAmountEuros] = useState("150");
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      if (!isSupabaseConfigured() || !supabase) return;
+      const { data, error } = await supabase
+        .from("gift_cards")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (!active) return;
+      if (error) {
+        setFeedback({
+          text: `Erreur chargement : ${error.message}`,
+          type: "error",
+        });
+      } else if (data) {
+        setCards(
+          data.map((row) => normalizeGiftCard(row as Record<string, unknown>))
+        );
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const stats = useMemo(() => {
     const stock = cards.filter((c) => c.status === "stock").length;
@@ -77,44 +140,139 @@ export default function AdminCartesCadeauxPage() {
     });
   }, [cards, statusFilter, searchQuery]);
 
-  const handleAddSingle = (e: React.FormEvent) => {
+  const handleAddSingle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!recipientName.trim()) return;
-    const nextNum = cards.length + 1;
+    if (!isSupabaseConfigured() || !supabase) {
+      setFeedback({ text: "Base de données non configurée.", type: "error" });
+      return;
+    }
+
+    const { data: authData } = await supabase.auth.getUser();
+    const userId = authData.user?.id;
+    if (!userId) {
+      setFeedback({ text: "Session expirée.", type: "error" });
+      return;
+    }
+
+    const code = `#${String(Date.now()).slice(-6)}`;
+    const { data, error } = await supabase
+      .from("gift_cards")
+      .insert([
+        {
+          user_id: userId,
+          code,
+          status: STATUS_TO_DB.active,
+          amount_cents: Math.max(0, Math.round((Number(amountEuros) || 0) * 100)),
+          buyer_name: buyerName.trim() || "Direct",
+          recipient_name: recipientName.trim(),
+          sold_at: new Date().toISOString(),
+        },
+      ])
+      .select()
+      .single();
+
+    if (error || !data) {
+      setFeedback({
+        text: error?.message || "Impossible d'émettre la carte.",
+        type: "error",
+      });
+      return;
+    }
+
     setCards((prev) => [
-      {
-        id: Date.now(),
-        code: `#${String(nextNum).padStart(4, "0")}`,
-        status: "active",
-        amount_cents: Math.round((Number(amountEuros) || 0) * 100),
-        buyer_name: buyerName.trim() || "Direct",
-        recipient_name: recipientName.trim(),
-        used_for: "",
-        sold_at: "Aujourd'hui",
-      },
+      normalizeGiftCard(data as Record<string, unknown>),
       ...prev,
     ]);
     setBuyerName("");
     setRecipientName("");
+    setFeedback({ text: `Carte ${code} émise.`, type: "success" });
   };
 
-  const handleGenerateBatch = (e: React.FormEvent) => {
+  const handleGenerateBatch = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isSupabaseConfigured() || !supabase) {
+      setFeedback({ text: "Base de données non configurée.", type: "error" });
+      return;
+    }
+
+    const { data: authData } = await supabase.auth.getUser();
+    const userId = authData.user?.id;
+    if (!userId) {
+      setFeedback({ text: "Session expirée.", type: "error" });
+      return;
+    }
+
     const qty = Math.min(Math.max(Number(batchQty) || 1, 1), 100);
     const startIdx = cards.length + 1;
-    const cents = Math.round((Number(batchAmount) || 0) * 100);
-    const created: GiftCardItem[] = Array.from({ length: qty }, (_, i) => ({
-      id: Date.now() + i,
+    const cents = Math.max(0, Math.round((Number(batchAmount) || 0) * 100));
+    const rows = Array.from({ length: qty }, (_, i) => ({
+      user_id: userId,
       code: `${batchPrefix}${String(startIdx + i).padStart(4, "0")}`,
-      status: "stock",
+      status: STATUS_TO_DB.stock,
       amount_cents: cents,
-      buyer_name: "",
-      recipient_name: "",
-      used_for: "",
-      sold_at: "—",
+      buyer_name: null,
+      recipient_name: null,
     }));
-    setCards((prev) => [...prev, ...created]);
+
+    const { data, error } = await supabase
+      .from("gift_cards")
+      .insert(rows)
+      .select();
+
+    if (error || !data) {
+      setFeedback({
+        text: error?.message || "Impossible de générer le lot.",
+        type: "error",
+      });
+      return;
+    }
+
+    const created = data.map((row) =>
+      normalizeGiftCard(row as Record<string, unknown>)
+    );
+    setCards((prev) => [...created, ...prev]);
     setShowBatchModal(false);
+    setFeedback({ text: `${created.length} carte(s) générée(s).`, type: "success" });
+  };
+
+  const handleConsumeCard = async (card: GiftCardItem) => {
+    if (!isSupabaseConfigured() || !supabase) return;
+    const { data, error } = await supabase
+      .from("gift_cards")
+      .update({
+        status: STATUS_TO_DB.used,
+        used_at: new Date().toISOString(),
+        used_for: "Prestation studio",
+      })
+      .eq("id", card.id)
+      .select()
+      .single();
+
+    if (error || !data) {
+      setFeedback({
+        text: error?.message || "Impossible de mettre à jour la carte.",
+        type: "error",
+      });
+      return;
+    }
+    const updated = normalizeGiftCard(data as Record<string, unknown>);
+    setCards((prev) => prev.map((c) => (c.id === card.id ? updated : c)));
+    setFeedback({ text: `Carte ${card.code} consommée.`, type: "success" });
+  };
+
+  const handleDeleteCard = async (id: number) => {
+    if (!isSupabaseConfigured() || !supabase) return;
+    const { error } = await supabase.from("gift_cards").delete().eq("id", id);
+    if (error) {
+      setFeedback({
+        text: `Impossible de supprimer la carte : ${error.message}`,
+        type: "error",
+      });
+      return;
+    }
+    setCards((prev) => prev.filter((c) => c.id !== id));
+    setFeedback({ text: "Carte supprimée.", type: "success" });
   };
 
   const handleExportCsv = () => {
@@ -173,6 +331,21 @@ export default function AdminCartesCadeauxPage() {
           </button>
         </div>
       </div>
+
+      {feedback && (
+        <div
+          className={`flex items-center justify-between border px-4 py-2 text-xs font-medium ${
+            feedback.type === "success"
+              ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+              : "border-red-300 bg-red-50 text-red-800"
+          }`}
+        >
+          <span>{feedback.text}</span>
+          <button type="button" onClick={() => setFeedback(null)}>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-4">
@@ -311,15 +484,7 @@ export default function AdminCartesCadeauxPage() {
               {card.status === "active" && (
                 <button
                   type="button"
-                  onClick={() =>
-                    setCards((prev) =>
-                      prev.map((c) =>
-                        c.id === card.id
-                          ? { ...c, status: "used", used_for: "Prestation studio" }
-                          : c
-                      )
-                    )
-                  }
+                  onClick={() => void handleConsumeCard(card)}
                   className="inline-flex h-8 items-center gap-1 border border-emerald-300 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-800 uppercase"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
@@ -328,9 +493,7 @@ export default function AdminCartesCadeauxPage() {
               )}
               <button
                 type="button"
-                onClick={() =>
-                  setCards((prev) => prev.filter((c) => c.id !== card.id))
-                }
+                onClick={() => void handleDeleteCard(card.id)}
                 className="inline-flex h-8 w-8 items-center justify-center border border-red-200 text-red-700 hover:bg-red-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
