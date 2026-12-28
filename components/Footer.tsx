@@ -61,7 +61,7 @@ export function Footer({
       </div>
 
       {/* Barre inférieure */}
-      <div className="mx-auto mt-12 flex max-w-7xl flex-col items-center justify-between gap-4 border-t border-cg-shellstone/80 pt-6 text-[10px] font-semibold tracking-[0.18em] text-cg-muted uppercase md:flex-row">
+      <div className="mx-auto mt-12 flex max-w-7xl flex-col items-center justify-between gap-4 border-t border-cg-shellstone/80 pt-6 text-[10px] font-semibold tracking-[0.18em] text-cg-muted uppercase md:flex-row 2xl:max-w-[1520px]">
         <Link
           href="/admin/login"
           className="cursor-default tabular-nums transition-colors outline-none hover:text-cg-ink"
