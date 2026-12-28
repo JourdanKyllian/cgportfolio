@@ -268,9 +268,13 @@ export default function AdminProtectedLayout({
               <Link
                 href="/"
                 title="Retour au site"
-                className="flex h-9 w-9 items-center justify-center bg-cg-black font-serif text-xs font-bold text-cg-white"
+                className="flex h-9 w-11 items-center justify-center"
               >
-                CG©
+                <img
+                  src="/images/cg-logo.png"
+                  alt="CG Audiovisuel"
+                  className="h-8 w-auto object-contain"
+                />
               </Link>
             )}
           </div>

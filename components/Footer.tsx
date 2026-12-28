@@ -20,23 +20,17 @@ export function Footer({
   return (
     <footer className="w-full border-t border-cg-shellstone bg-cg-white px-6 pt-14 pb-8 text-cg-ink">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-10 md:flex-row">
-        {/* Logo seul, épuré comme Zénith Production */}
+        {/* Logo officiel CG Audiovisuel */}
         <Link
           href="/"
-          className="group inline-flex items-center gap-3.5"
+          className="group inline-flex items-center transition-opacity duration-200 hover:opacity-90"
           aria-label="CG Audiovisuel — Accueil"
         >
-          <span className="inline-flex h-12 w-16 items-center justify-center bg-cg-black font-serif text-2xl font-bold tracking-tight text-cg-white transition-colors duration-200 group-hover:bg-cg-royale">
-            CG©
-          </span>
-          <span className="flex flex-col leading-none">
-            <span className="text-lg font-semibold tracking-[0.24em] text-cg-black uppercase transition-colors duration-200 group-hover:text-cg-royale sm:text-xl">
-              Audiovisuel
-            </span>
-            <span className="mt-1.5 text-[10px] font-medium tracking-[0.28em] text-cg-muted uppercase">
-              Photographie &amp; Vidéo
-            </span>
-          </span>
+          <img
+            src="/images/cg-logo.png"
+            alt="CG Audiovisuel"
+            className="h-14 w-auto object-contain sm:h-16"
+          />
         </Link>
 
         {/* Mes réseaux + Téléphone + Email */}

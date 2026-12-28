@@ -463,8 +463,12 @@ export default function AdminClientsPage() {
                 />
               ) : (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-cg-royale via-cg-royale to-cg-black/90 text-cg-white/25">
-                  <span className="font-serif text-4xl font-bold">CG©</span>
-                  <span className="mt-2 text-sm font-semibold tracking-[0.2em] text-cg-quicksand/80">
+                  <img
+                    src="/images/cg-logo.png"
+                    alt="CG Audiovisuel"
+                    className="w-20 bg-cg-white/90 p-1.5 object-contain opacity-85"
+                  />
+                  <span className="mt-2.5 text-sm font-semibold tracking-[0.2em] text-cg-quicksand/80">
                     {getInitials(client.name)}
                   </span>
                 </div>
@@ -632,16 +636,18 @@ export default function AdminClientsPage() {
               className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.04] select-none"
             >
               <span className="font-serif text-[140px] font-bold tracking-widest text-cg-royale">
-                CG©
+                CG
               </span>
             </div>
 
             {/* En-tête officiel CNI */}
             <div className="relative z-10 flex items-center justify-between border-b border-cg-royale/15 bg-cg-royale/5 px-6 py-3.5">
               <div className="flex items-center gap-3">
-                <span className="inline-flex h-7 w-9 items-center justify-center rounded border border-cg-quicksand/60 bg-cg-royale font-serif text-[11px] font-bold text-cg-quicksand">
-                  CG©
-                </span>
+                <img
+                  src="/images/cg-logo.png"
+                  alt="CG Audiovisuel"
+                  className="h-8 w-auto shrink-0 object-contain"
+                />
                 <div>
                   <p className="text-[9px] font-bold tracking-[0.22em] text-cg-royale uppercase">
                     CG Audiovisuel · Photographie &amp; Vidéo
@@ -684,9 +690,11 @@ export default function AdminClientsPage() {
                     />
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center text-cg-quicksand/75">
-                      <span className="font-serif text-3xl font-bold text-cg-white/30">
-                        CG©
-                      </span>
+                      <img
+                        src="/images/cg-logo.png"
+                        alt="CG Audiovisuel"
+                        className="w-16 bg-cg-white/90 p-1 object-contain"
+                      />
                       <span className="mt-1 text-xs font-semibold tracking-[0.2em]">
                         {getInitials(detailClient.name)}
                       </span>
@@ -694,9 +702,11 @@ export default function AdminClientsPage() {
                   )}
 
                   {/* Cachet officiel rond */}
-                  <span className="pointer-events-none absolute right-2 bottom-2 flex h-9 w-9 items-center justify-center rounded-full border border-cg-quicksand/80 bg-cg-royale/85 font-serif text-[9px] font-bold text-cg-quicksand">
-                    CG©
-                  </span>
+                  <img
+                    src="/images/cg-logo.png"
+                    alt="CG Audiovisuel"
+                    className="pointer-events-none absolute right-2 bottom-2 h-8 w-auto rounded bg-cg-white/95 p-0.5 object-contain shadow-sm"
+                  />
 
                   {detailClient.to_recontact && (
                     <span className="absolute inset-x-0 top-0 bg-cg-quicksand py-0.5 text-center text-[9px] font-bold tracking-[0.14em] text-cg-black uppercase">
@@ -824,9 +834,11 @@ export default function AdminClientsPage() {
           <div className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-cg-royale/35 bg-gradient-to-br from-[#EEF2F9] via-cg-swan to-[#F9F7F2] shadow-2xl">
             <div className="flex items-center justify-between border-b border-cg-royale/15 bg-cg-royale/5 px-6 py-3.5">
               <div className="flex items-center gap-3">
-                <span className="inline-flex h-7 w-9 items-center justify-center rounded border border-cg-quicksand/60 bg-cg-royale font-serif text-[11px] font-bold text-cg-quicksand">
-                  CG©
-                </span>
+                <img
+                  src="/images/cg-logo.png"
+                  alt="CG Audiovisuel"
+                  className="h-8 w-auto shrink-0 object-contain"
+                />
                 <div>
                   <p className="text-[9px] font-bold tracking-[0.22em] text-cg-royale uppercase">
                     CG Audiovisuel · Photographie &amp; Vidéo

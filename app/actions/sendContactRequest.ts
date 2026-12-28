@@ -151,7 +151,7 @@ function buildContactEmailHtml(params: {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                 <tr>
                   <td style="vertical-align:middle;">
-                    <span style="display:inline-block;background-color:#000000;color:#FFFFFF;font-family:Georgia,serif;font-weight:700;font-size:18px;letter-spacing:-0.02em;padding:8px 12px;vertical-align:middle;">CG©</span>
+                    <img src="${escapeHtml((process.env.NEXT_PUBLIC_SITE_URL || "https://cg-audiovisuel.cgaudiovisuel.workers.dev").replace(/\/+$/, ""))}/images/cg-logo.png" alt="CG Audiovisuel" height="44" style="display:block;height:44px;width:auto;vertical-align:middle;" />
                     <span style="display:inline-block;color:#FFFFFF;font-size:13px;font-weight:600;letter-spacing:0.24em;text-transform:uppercase;margin-left:12px;vertical-align:middle;">Audiovisuel</span>
                   </td>
                   <td align="right" style="vertical-align:middle;">

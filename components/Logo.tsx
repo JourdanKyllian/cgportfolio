@@ -10,37 +10,22 @@ export function Logo({ inverted = false, className = "" }: LogoProps) {
     <Link
       href="/"
       aria-label="CG Audiovisuel — Accueil"
-      className={`group inline-flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cg-sapphire ${className}`}
+      className={`group inline-flex items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cg-sapphire ${className}`}
     >
       <span
-        className={`relative inline-flex items-baseline justify-center px-2.5 py-1 transition-colors duration-300 ${
-          inverted
-            ? "border border-cg-white/40 bg-cg-black/60 text-cg-white"
-            : "bg-cg-black text-cg-white"
+        className={`inline-flex items-center justify-center transition-opacity duration-200 group-hover:opacity-90 ${
+          inverted ? "bg-cg-white/95 px-2.5 py-1 shadow-sm" : ""
         }`}
       >
-        <span className="font-serif text-lg leading-none tracking-tight sm:text-xl">
-          CG
-        </span>
-        <span className="ml-0.5 self-start font-sans text-[9px] leading-none opacity-85">
-          ©
-        </span>
-      </span>
-      <span className="flex flex-col leading-none">
-        <span
-          className={`text-[11px] font-semibold tracking-[0.26em] uppercase transition-colors duration-300 ${
-            inverted ? "text-cg-white" : "text-cg-black"
-          }`}
-        >
-          Audiovisuel
-        </span>
-        <span
-          className={`mt-1 text-[9px] font-normal tracking-[0.16em] uppercase transition-colors duration-300 ${
-            inverted ? "text-cg-white/75" : "text-cg-muted"
-          }`}
-        >
-          Équestre
-        </span>
+        <img
+          src="/images/cg-logo.png"
+          alt="CG Audiovisuel"
+          className={
+            inverted
+              ? "h-8 w-auto object-contain sm:h-9"
+              : "h-10 w-auto object-contain sm:h-11"
+          }
+        />
       </span>
     </Link>
   );
