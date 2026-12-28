@@ -21,9 +21,9 @@ export function HeroVideo({ mode = "image", videoSrc, posterSrc }: HeroVideoProp
   return (
     <section
       aria-label="Présentation CG Audiovisuel"
-      className="relative flex h-[100svh] min-h-[600px] max-h-[1080px] w-full items-end overflow-hidden bg-cg-black text-cg-white"
+      className="relative flex h-[100svh] min-h-[520px] max-h-[1080px] w-full items-end overflow-hidden bg-cg-black text-cg-white sm:min-h-[600px]"
     >
-      {/* Photo HD par défaut (prête à basculer sur vidéo en boucle) */}
+      {/* Photo HD par défaut (affichée tant que la vidéo n'est pas prête ou si aucune vidéo n'est configurée) */}
       <img
         src={resolvedPoster}
         alt="Cavalier et cheval en concours de saut d'obstacles"
@@ -32,18 +32,20 @@ export function HeroVideo({ mode = "image", videoSrc, posterSrc }: HeroVideoProp
             setPosterError(true);
           }
         }}
-        className="animate-hero-drift absolute inset-0 h-full w-full object-cover object-[center_35%]"
+        className="animate-hero-drift absolute inset-0 h-full w-full object-cover object-center sm:object-[center_35%]"
       />
 
       {showVideo && videoSrc && (
         <video
+          key={videoSrc}
           autoPlay
           loop
           muted
           playsInline
+          preload="metadata"
           poster={resolvedPoster}
           onError={() => setVideoError(true)}
-          className="absolute inset-0 h-full w-full object-cover object-center"
+          className="absolute inset-0 h-full w-full object-cover object-center sm:object-[center_35%]"
         >
           <source src={videoSrc} type="video/mp4" />
         </video>
