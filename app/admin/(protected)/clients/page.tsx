@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Building2,
   Check,
@@ -18,10 +18,12 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { optimizeImageToWebP } from "@/lib/mediaOptimize";
 import { getMediaUrl, uploadMediaToStorage } from "@/lib/storage";
 
 interface ClientProfile {
-  id: number;
+  id: string;
   name: string;
   company: string;
   email: string;
@@ -29,12 +31,39 @@ interface ClientProfile {
   siret: string;
   address: string;
   instagram: string;
+  social_links: Record<string, string>;
   photo_url: string;
   notes: string;
   to_recontact: boolean;
 }
 
-const INITIAL_CLIENTS: ClientProfile[] = [];
+function normalizeClient(row: Record<string, unknown>): ClientProfile {
+  const rawLinks =
+    row.social_links &&
+    typeof row.social_links === "object" &&
+    !Array.isArray(row.social_links)
+      ? (row.social_links as Record<string, string>)
+      : {};
+  return {
+    id: String(row.id ?? ""),
+    name: typeof row.name === "string" ? row.name : "",
+    company: typeof row.company === "string" ? row.company : "",
+    email: typeof row.email === "string" ? row.email : "",
+    phone: typeof row.phone === "string" ? row.phone : "",
+    siret: typeof row.siret === "string" ? row.siret : "",
+    address: typeof row.address === "string" ? row.address : "",
+    instagram: typeof rawLinks.instagram === "string" ? rawLinks.instagram : "",
+    social_links: rawLinks,
+    photo_url: typeof row.photo_url === "string" ? row.photo_url : "",
+    notes: typeof row.notes === "string" ? row.notes : "",
+    to_recontact: Boolean(row.to_recontact),
+  };
+}
+
+function formatClientDocCode(id: string): string {
+  const cleaned = id.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  return cleaned.length > 6 ? cleaned.slice(0, 6) : cleaned.padStart(4, "0");
+}
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -44,11 +73,18 @@ function getInitials(name: string): string {
 }
 
 export default function AdminClientsPage() {
-  const [clients, setClients] = useState<ClientProfile[]>(INITIAL_CLIENTS);
+  const [clients, setClients] = useState<ClientProfile[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"all" | "recontact">("all");
   const [query, setQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [copiedInfo, setCopiedInfo] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    text: string;
+    type: "success" | "error";
+  } | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Modales
   const [detailClient, setDetailClient] = useState<ClientProfile | null>(null);
@@ -67,19 +103,62 @@ export default function AdminClientsPage() {
   const [toRecontact, setToRecontact] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
+  useEffect(() => {
+    let active = true;
+    const loadClients = async () => {
+      if (!isSupabaseConfigured() || !supabase) {
+        if (active) setIsLoading(false);
+        return;
+      }
+      const { data, error } = await supabase
+        .from("clients")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (!active) return;
+      if (error) {
+        setFeedback({
+          text: `Erreur de chargement des clients : ${error.message}`,
+          type: "error",
+        });
+      } else if (data) {
+        setClients(
+          data.map((row) => normalizeClient(row as Record<string, unknown>))
+        );
+      }
+      setIsLoading(false);
+    };
+    void loadClients();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setModalError(null);
     setIsUploadingPhoto(true);
-    const res = await uploadMediaToStorage(file, "clients");
-    if ("error" in res) {
-      // Mode aperçu frontend : aperçu local immédiat avant branchement R2
-      setPhotoUrl(URL.createObjectURL(file));
-    } else {
-      setPhotoUrl(res.publicUrl);
+    try {
+      const optimized = await optimizeImageToWebP(file, 900, 0.88);
+      const res = await uploadMediaToStorage(optimized.file, "clients");
+      if ("error" in res) {
+        setModalError(res.error);
+      } else {
+        setPhotoUrl(res.publicUrl);
+      }
+    } catch {
+      setModalError("Impossible de préparer la photo pour l'envoi.");
+    } finally {
+      setIsUploadingPhoto(false);
+      e.target.value = "";
     }
-    setIsUploadingPhoto(false);
-    e.target.value = "";
   };
 
   const filtered = useMemo(() => {
@@ -106,6 +185,7 @@ export default function AdminClientsPage() {
   };
 
   const openFormModal = (client?: ClientProfile) => {
+    setModalError(null);
     if (client) {
       setEditing(client);
       setName(client.name);
@@ -134,35 +214,116 @@ export default function AdminClientsPage() {
     setShowFormModal(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    const item: ClientProfile = {
-      id: editing?.id ?? Date.now(),
-      name: name.trim(),
-      company: company.trim() || "Particulier",
-      email: email.trim(),
-      phone: phone.trim(),
-      siret: siret.trim(),
-      address: address.trim(),
-      instagram: instagram.trim(),
-      photo_url: photoUrl.trim(),
-      notes: notes.trim(),
-      to_recontact: toRecontact,
-    };
-    if (editing) {
-      setClients((prev) => prev.map((c) => (c.id === editing.id ? item : c)));
-      if (detailClient?.id === editing.id) setDetailClient(item);
-    } else {
-      setClients((prev) => [item, ...prev]);
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setModalError("Le nom ou la raison sociale est obligatoire.");
+      return;
     }
-    setShowFormModal(false);
+
+    setModalError(null);
+    const trimmedInstagram = instagram.trim();
+    const nextLinks: Record<string, string> = {
+      ...(editing?.social_links ?? {}),
+    };
+    if (trimmedInstagram) {
+      nextLinks.instagram = trimmedInstagram;
+    } else {
+      delete nextLinks.instagram;
+    }
+
+    if (!isSupabaseConfigured() || !supabase) {
+      setModalError("Base de données non configurée.");
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      const userId = authData.user?.id;
+      if (!userId) {
+        setModalError("Session expirée. Veuillez vous reconnecter.");
+        return;
+      }
+
+      const payload = {
+        user_id: userId,
+        name: trimmedName,
+        company: company.trim() || null,
+        email: email.trim() || null,
+        phone: phone.trim() || null,
+        siret: siret.trim() || null,
+        address: address.trim() || null,
+        photo_url: photoUrl.trim() || null,
+        social_links: nextLinks,
+        notes: notes.trim() || null,
+        to_recontact: toRecontact,
+      };
+
+      if (editing) {
+        const { data, error } = await supabase
+          .from("clients")
+          .update(payload)
+          .eq("id", editing.id)
+          .select()
+          .single();
+
+        if (error || !data) {
+          setModalError(
+            error?.message || "Impossible de mettre à jour la fiche client."
+          );
+          return;
+        }
+        const updated = normalizeClient(data as Record<string, unknown>);
+        setClients((prev) =>
+          prev.map((c) => (c.id === editing.id ? updated : c))
+        );
+        if (detailClient?.id === editing.id) setDetailClient(updated);
+        setFeedback({ text: "Fiche client mise à jour.", type: "success" });
+      } else {
+        const { data, error } = await supabase
+          .from("clients")
+          .insert([payload])
+          .select()
+          .single();
+
+        if (error || !data) {
+          setModalError(error?.message || "Impossible de créer la fiche client.");
+          return;
+        }
+        const created = normalizeClient(data as Record<string, unknown>);
+        setClients((prev) => [created, ...prev]);
+        setFeedback({ text: "Fiche client enregistrée.", type: "success" });
+      }
+
+      setShowFormModal(false);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleDelete = (id: number, e?: React.MouseEvent) => {
+  const handleDelete = async (id: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
+    if (!isSupabaseConfigured() || !supabase) {
+      setFeedback({
+        text: "Base de données non configurée.",
+        type: "error",
+      });
+      return;
+    }
+
+    const { error } = await supabase.from("clients").delete().eq("id", id);
+    if (error) {
+      setFeedback({
+        text: `Impossible de supprimer la fiche client : ${error.message}`,
+        type: "error",
+      });
+      return;
+    }
     setClients((prev) => prev.filter((c) => c.id !== id));
     if (detailClient?.id === id) setDetailClient(null);
+    setFeedback({ text: "Fiche client supprimée.", type: "success" });
   };
 
   return (
@@ -266,6 +427,21 @@ export default function AdminClientsPage() {
         </span>
       </div>
 
+      {feedback && (
+        <div
+          className={`flex items-center justify-between border px-4 py-2 text-xs font-medium ${
+            feedback.type === "success"
+              ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+              : "border-red-300 bg-red-50 text-red-800"
+          }`}
+        >
+          <span>{feedback.text}</span>
+          <button type="button" onClick={() => setFeedback(null)}>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {copiedInfo && (
         <div className="inline-flex items-center gap-2 border border-cg-royale/30 bg-cg-white px-3.5 py-2 text-xs font-medium text-cg-royale">
           <Check className="h-3.5 w-3.5" />
@@ -274,7 +450,25 @@ export default function AdminClientsPage() {
       )}
 
       {/* GRILLE 5 COLONNES STYLE CARTES D'IDENTITÉ ZÉNITH */}
-      {viewMode === "grid" ? (
+      {isLoading ? (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div
+              key={i}
+              className="aspect-[3/4] animate-pulse border border-cg-shellstone bg-cg-white"
+            />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="border border-cg-shellstone bg-cg-white px-6 py-12 text-center">
+          <Users className="mx-auto h-6 w-6 text-cg-muted/50" />
+          <p className="mt-2 text-xs text-cg-muted">
+            {query.trim() || activeTab === "recontact"
+              ? "Aucune fiche client ne correspond à votre filtre."
+              : "Aucune fiche client enregistrée pour le moment."}
+          </p>
+        </div>
+      ) : viewMode === "grid" ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {filtered.map((client) => (
             <div
@@ -486,7 +680,7 @@ export default function AdminClientsPage() {
                     Document N°
                   </span>
                   <span className="font-mono text-xs font-bold text-cg-royale tabular-nums">
-                    CG-{String(detailClient.id).padStart(4, "0")}
+                    CG-{formatClientDocCode(detailClient.id)}
                   </span>
                 </div>
                 <button
@@ -622,7 +816,7 @@ export default function AdminClientsPage() {
               <div className="min-w-0 font-mono text-[10px] leading-tight tracking-[0.2em] text-cg-ink/70 uppercase select-none">
                 <p className="truncate">
                   IDCGFRACGAUDIOVISUEL&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;
-                  {String(detailClient.id).padStart(4, "0")}
+                  {formatClientDocCode(detailClient.id)}
                 </p>
                 <p className="truncate">
                   {detailClient.name
@@ -661,7 +855,7 @@ export default function AdminClientsPage() {
                   </p>
                   <h2 className="text-[11px] font-semibold tracking-[0.14em] text-cg-black uppercase">
                     {editing
-                      ? `Édition Carte d'Identité · N° CG-${String(editing.id).padStart(4, "0")}`
+                      ? `Édition Carte d'Identité · N° CG-${formatClientDocCode(editing.id)}`
                       : "Nouvelle Carte d'Identité Client"}
                   </h2>
                 </div>
@@ -676,6 +870,19 @@ export default function AdminClientsPage() {
             </div>
 
             <form onSubmit={handleSave} className="p-6">
+              {modalError && (
+                <div className="mb-4 flex items-start justify-between gap-2 border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+                  <span>{modalError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setModalError(null)}
+                    aria-label="Fermer le message"
+                    className="shrink-0 text-red-700 hover:text-red-900"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
               <div className="grid gap-6 sm:grid-cols-12">
                 {/* Photo d'identité à gauche */}
                 <div className="space-y-2.5 sm:col-span-4">
@@ -850,9 +1057,10 @@ export default function AdminClientsPage() {
                   </button>
                   <button
                     type="submit"
-                    className="h-9 rounded-lg bg-cg-royale px-5 text-xs font-semibold text-cg-white uppercase hover:bg-cg-sapphire"
+                    disabled={isSaving || isUploadingPhoto}
+                    className="h-9 rounded-lg bg-cg-royale px-5 text-xs font-semibold text-cg-white uppercase hover:bg-cg-sapphire disabled:opacity-60"
                   >
-                    Enregistrer
+                    {isSaving ? "Enregistrement…" : "Enregistrer"}
                   </button>
                 </div>
               </div>
