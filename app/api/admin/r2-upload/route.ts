@@ -5,13 +5,14 @@ import {
   deleteObjectFromR2,
   fetchR2BucketUsage,
   getR2CredentialsFromEnv,
+  listR2ObjectsByPrefix,
   uploadObjectToR2,
 } from "@/lib/r2Usage";
 import { requireAdminSession } from "@/lib/serverPermissions";
 
-// Photos uniquement (toutes les vidéos passent par YouTube, zéro RAW/MP4/WebM sur R2).
-// Les images sont converties en WebP dans le navigateur avant l'envoi.
-const ALLOWED_MIME_TYPES = new Set([
+// Photos uniquement sur les dossiers standards (galeries, partenaires, clients).
+// Exception unique : le dossier "hero" accepte 1 seul fichier (photo WebP OU 1 seule vidéo MP4 muette).
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
   "image/webp",
   "image/jpeg",
   "image/png",
@@ -19,6 +20,8 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/heic",
   "image/heif",
 ]);
+
+const ALLOWED_HERO_VIDEO_MIME_TYPES = new Set(["video/mp4"]);
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024; // 25 Mo max par fichier
 
@@ -78,9 +81,25 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!ALLOWED_MIME_TYPES.has(file.type)) {
+  const cleanFolder =
+    rawFolder
+      .split("/")
+      .map(sanitizeSegment)
+      .filter(Boolean)
+      .join("/") || "portfolio";
+  const isHeroFolder = cleanFolder === "hero";
+
+  const isAllowedImage = ALLOWED_IMAGE_MIME_TYPES.has(file.type);
+  const isAllowedHeroVideo =
+    isHeroFolder && ALLOWED_HERO_VIDEO_MIME_TYPES.has(file.type);
+
+  if (!isAllowedImage && !isAllowedHeroVideo) {
     return NextResponse.json(
-      { error: ERROR_MESSAGES.UPLOAD_INVALID_TYPE },
+      {
+        error: isHeroFolder
+          ? "Format non autorisé pour l'arrière-plan (images JPG/PNG/WebP/AVIF/HEIC ou vidéo MP4 uniquement)."
+          : ERROR_MESSAGES.UPLOAD_INVALID_TYPE,
+      },
       { status: 415 }
     );
   }
@@ -92,10 +111,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Garde-fou quota côté serveur AVANT l'envoi vers R2 (plafond gratuit 9,99 Go SI)
+  // Pour "hero", on liste d'abord les anciens fichiers afin de :
+  // 1) les déduire du quota lors du remplacement ;
+  // 2) les supprimer tous après l'upload (garantit 1 seul fichier max, jamais 2 MP4).
+  let previousHeroObjects: Array<{ key: string; size: number }> = [];
   try {
     const usage = await fetchR2BucketUsage(creds);
-    if (usage.usedBytes + file.size > R2_SOFT_CAP_BYTES) {
+    if (isHeroFolder) {
+      previousHeroObjects = await listR2ObjectsByPrefix(creds, "hero/");
+    }
+    const reclaimableBytes = previousHeroObjects.reduce(
+      (sum, obj) => sum + obj.size,
+      0
+    );
+    if (usage.usedBytes - reclaimableBytes + file.size > R2_SOFT_CAP_BYTES) {
       return NextResponse.json(
         { error: ERROR_MESSAGES.UPLOAD_QUOTA_EXCEEDED },
         { status: 507 }
@@ -109,11 +138,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const cleanFolder = rawFolder
-    .split("/")
-    .map(sanitizeSegment)
-    .filter(Boolean)
-    .join("/") || "portfolio";
   const safeName = sanitizeSegment(file.name || "media") || "media";
   const randomSuffix = Math.random().toString(36).slice(2, 7);
   const storagePath = `${cleanFolder}/${Date.now()}-${randomSuffix}-${safeName}`;
@@ -127,9 +151,24 @@ export async function POST(request: NextRequest) {
       contentType: file.type,
     });
 
+    // Purge systématique de tous les anciens médias de fond (garantit 1 seul fichier dans hero/)
+    let deletedCount = 0;
+    if (isHeroFolder && previousHeroObjects.length > 0) {
+      for (const oldObj of previousHeroObjects) {
+        if (oldObj.key === storagePath) continue;
+        try {
+          await deleteObjectFromR2({ creds, objectKey: oldObj.key });
+          deletedCount += 1;
+        } catch (delErr) {
+          console.error("Erreur suppression ancien hero R2:", oldObj.key, delErr);
+        }
+      }
+    }
+
     return NextResponse.json({
       storagePath,
       publicUrl: `${baseUrl}/${storagePath}`,
+      replacedHeroFiles: deletedCount,
     });
   } catch (error) {
     console.error("Erreur upload R2:", error);
@@ -154,14 +193,34 @@ export async function DELETE(request: NextRequest) {
     );
   }
 
-  let body: { storagePath?: unknown };
+  let body: { storagePath?: unknown; clearHero?: unknown };
   try {
-    body = (await request.json()) as { storagePath?: unknown };
+    body = (await request.json()) as {
+      storagePath?: unknown;
+      clearHero?: unknown;
+    };
   } catch {
     return NextResponse.json(
       { error: ERROR_MESSAGES.HTTP_400 },
       { status: 400 }
     );
+  }
+
+  // Purge complète du dossier "hero/" (retour à l'image par défaut)
+  if (body.clearHero === true) {
+    try {
+      const heroObjects = await listR2ObjectsByPrefix(creds, "hero/");
+      for (const obj of heroObjects) {
+        await deleteObjectFromR2({ creds, objectKey: obj.key });
+      }
+      return NextResponse.json({ ok: true, deletedCount: heroObjects.length });
+    } catch (error) {
+      console.error("Erreur purge hero R2:", error);
+      return NextResponse.json(
+        { error: ERROR_MESSAGES.HTTP_502 },
+        { status: 502 }
+      );
+    }
   }
 
   const storagePath =

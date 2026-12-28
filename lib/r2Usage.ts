@@ -249,6 +249,69 @@ export async function fetchR2BucketUsage(
 }
 
 /**
+ * Liste les objets d'un préfixe donné (ex. "hero/") dans le bucket Cloudflare R2
+ * afin de pouvoir supprimer proprement les anciens fichiers remplacés.
+ */
+export async function listR2ObjectsByPrefix(
+  creds: R2Credentials,
+  prefix: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<Array<{ key: string; size: number }>> {
+  const results: Array<{ key: string; size: number }> = [];
+  let continuationToken: string | undefined;
+  let pages = 0;
+  const maxPages = 50;
+
+  while (pages < maxPages) {
+    pages += 1;
+    const query: [string, string][] = [
+      ["list-type", "2"],
+      ["prefix", prefix],
+    ];
+    if (continuationToken) {
+      query.push(["continuation-token", continuationToken]);
+    }
+    const { url, headers } = buildR2SignedRequest({
+      creds,
+      method: "GET",
+      query,
+    });
+    const res = await fetchImpl(url, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      throw new Error(`Cloudflare R2 list HTTP ${res.status}`);
+    }
+
+    const xml = await res.text();
+    const contentBlocks = xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g);
+    for (const block of contentBlocks) {
+      const inner = block[1];
+      const keyMatch = inner.match(/<Key>([^<]+)<\/Key>/);
+      const sizeMatch = inner.match(/<Size>(\d+)<\/Size>/);
+      const key = keyMatch?.[1]?.trim();
+      if (key) {
+        results.push({ key, size: Number(sizeMatch?.[1] ?? 0) });
+      }
+    }
+
+    const isTruncated = /<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml);
+    const tokenMatch = xml.match(
+      /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/
+    );
+    const nextToken = tokenMatch?.[1]?.trim();
+    if (!isTruncated || !nextToken) {
+      break;
+    }
+    continuationToken = nextToken;
+  }
+
+  return results;
+}
+
+/**
  * Téléverse un fichier (octets bruts) vers le bucket Cloudflare R2.
  */
 export async function uploadObjectToR2(params: {

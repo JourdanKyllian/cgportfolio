@@ -269,15 +269,33 @@ export default function AdminConfigurationPage() {
             <div className="lg:col-span-7">
               <PhotoDropzone
                 value={heroMediaUrl || "/images/hero-poster.jpg"}
-                onChange={(nextUrl) => {
-                  setHeroMediaKind("image");
+                onChange={(nextUrl, kind) => {
+                  setHeroMediaKind(kind ?? "image");
                   setHeroMediaUrl(nextUrl || "/images/hero-poster.jpg");
                 }}
                 folder="hero"
+                allowHeroMp4
+                mediaKind={heroMediaKind}
                 aspectClass="aspect-[16/9]"
                 previewAlt="Arrière-plan d'accueil"
                 resetValue="/images/hero-poster.jpg"
                 resetLabel="Image par défaut"
+                onBeforeReset={async () => {
+                  if (!supabase) return;
+                  const {
+                    data: { session },
+                  } = await supabase.auth.getSession();
+                  await fetch("/api/admin/r2-upload", {
+                    method: "DELETE",
+                    headers: {
+                      "Content-Type": "application/json",
+                      ...(session?.access_token
+                        ? { Authorization: `Bearer ${session.access_token}` }
+                        : {}),
+                    },
+                    body: JSON.stringify({ clearHero: true }),
+                  });
+                }}
                 onUploadingChange={setIsUploadingHero}
                 onError={(msg) => {
                   if (msg) setFeedback({ text: msg, type: "error" });
@@ -291,15 +309,15 @@ export default function AdminConfigurationPage() {
                   Arrière-plan d&apos;accueil
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-cg-muted">
-                  Déposez une photo ou cliquez sur{" "}
-                  <strong>Parcourir mes photos / fichiers</strong> depuis votre
-                  PC ou téléphone. Elle est automatiquement convertie en WebP
-                  avant l&apos;envoi vers Cloudflare R2.
+                  Déposez une <strong>photo</strong> (convertie en WebP) ou une{" "}
+                  <strong>vidéo MP4</strong> (25 Mo max), ou cliquez sur{" "}
+                  <strong>Parcourir</strong> depuis votre PC ou téléphone.
                 </p>
                 <p className="mt-2 text-[11px] text-cg-muted">
-                  Astuce : l&apos;image par défaut reste affichée tant que vous
-                  n&apos;importez pas la vôtre. Les vidéos sont hébergées sur
-                  YouTube pour préserver le quota gratuit R2.
+                  Un seul fichier est conservé dans <code>hero/</code> sur R2 :
+                  chaque nouvel import ou retour à l&apos;image par défaut{" "}
+                  <strong>supprime automatiquement l&apos;ancien</strong>{" "}
+                  (jamais 2 MP4 stockés).
                 </p>
               </div>
 

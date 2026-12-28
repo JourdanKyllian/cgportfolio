@@ -19,7 +19,7 @@ const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 export interface PhotoDropzoneProps {
   readonly value: string;
-  readonly onChange: (publicUrl: string) => void;
+  readonly onChange: (publicUrl: string, kind?: "image" | "video") => void;
   readonly folder: string;
   readonly label?: string;
   readonly helperText?: string;
@@ -29,8 +29,11 @@ export interface PhotoDropzoneProps {
   readonly maxDimension?: number;
   readonly quality?: number;
   readonly compact?: boolean;
+  readonly allowHeroMp4?: boolean;
+  readonly mediaKind?: "image" | "video" | null;
   readonly resetValue?: string;
   readonly resetLabel?: string;
+  readonly onBeforeReset?: () => Promise<void>;
   readonly onError?: (message: string | null) => void;
   readonly onUploadingChange?: (uploading: boolean) => void;
 }
@@ -40,15 +43,18 @@ export function PhotoDropzone({
   onChange,
   folder,
   label,
-  helperText = "JPG, PNG, WebP, AVIF, HEIC · 25 Mo max · Conversion WebP auto",
+  helperText,
   previewAlt = "Aperçu de la photo",
   aspectClass = "aspect-[16/10]",
   objectFit = "cover",
   maxDimension = 2048,
   quality = 0.85,
   compact = false,
+  allowHeroMp4 = false,
+  mediaKind = null,
   resetValue,
   resetLabel = "Retirer",
+  onBeforeReset,
   onError,
   onUploadingChange,
 }: PhotoDropzoneProps) {
@@ -73,18 +79,39 @@ export function PhotoDropzone({
     inputRef.current?.click();
   };
 
+  const resolvedAccept = allowHeroMp4
+    ? `${ACCEPTED_IMAGE_TYPES},video/mp4`
+    : ACCEPTED_IMAGE_TYPES;
+  const resolvedHelper =
+    helperText ??
+    (allowHeroMp4
+      ? "Photo (WebP auto) ou 1 seule vidéo MP4 · 25 Mo max · Remplace l'ancien fichier sur R2"
+      : "JPG, PNG, WebP, AVIF, HEIC · 25 Mo max · Conversion WebP auto");
+  const isVideoPreview =
+    mediaKind === "video" ||
+    /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test((value || "").trim());
+
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
+    const isImage = file.type.startsWith("image/");
+    const isMp4 = allowHeroMp4 && file.type === "video/mp4";
+
+    if (!isImage && !isMp4) {
       reportError(
-        "Format non pris en charge. Choisissez une image (JPG, PNG, WebP, AVIF, HEIC)."
+        allowHeroMp4
+          ? "Format non pris en charge. Choisissez une image (JPG, PNG, WebP, AVIF, HEIC) ou une vidéo MP4."
+          : "Format non pris en charge. Choisissez une image (JPG, PNG, WebP, AVIF, HEIC)."
       );
       return;
     }
 
     if (file.size > MAX_UPLOAD_BYTES) {
-      reportError("Image trop volumineuse (25 Mo maximum).");
+      reportError(
+        allowHeroMp4
+          ? "Fichier trop volumineux (25 Mo maximum)."
+          : "Image trop volumineuse (25 Mo maximum)."
+      );
       return;
     }
 
@@ -93,6 +120,19 @@ export function PhotoDropzone({
     setUploadingState(true);
 
     try {
+      if (isMp4) {
+        const res = await uploadMediaToStorage(file, folder);
+        if ("error" in res) {
+          reportError(res.error);
+          return;
+        }
+        onChange(res.publicUrl, "video");
+        setOptimizationNote(
+          `Vidéo MP4 envoyée (${formatBytes(file.size)}) — ancien fond supprimé de R2.`
+        );
+        return;
+      }
+
       const optimized = await optimizeImageToWebP(file, maxDimension, quality);
       const guard = await checkR2UploadAllowed(optimized.file.size);
       if (!guard.allowed) {
@@ -106,7 +146,7 @@ export function PhotoDropzone({
         return;
       }
 
-      onChange(res.publicUrl);
+      onChange(res.publicUrl, "image");
       if (optimized.wasConverted) {
         setOptimizationNote(
           `WebP : ${formatBytes(optimized.originalBytes)} → ${formatBytes(optimized.optimizedBytes)}`
@@ -115,7 +155,7 @@ export function PhotoDropzone({
         setOptimizationNote(`Envoyée (${formatBytes(optimized.optimizedBytes)})`);
       }
     } catch {
-      reportError("Impossible de préparer ou d'envoyer cette photo.");
+      reportError("Impossible de préparer ou d'envoyer ce fichier.");
     } finally {
       setUploadingState(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -142,10 +182,20 @@ export function PhotoDropzone({
     void handleFile(file);
   };
 
-  const handleRemove = () => {
+  const handleRemove = async () => {
     reportError(null);
     setOptimizationNote(null);
-    onChange(resetValue ?? "");
+    if (onBeforeReset) {
+      setUploadingState(true);
+      try {
+        await onBeforeReset();
+      } catch {
+        // Ne bloque pas la remise à défaut locale
+      } finally {
+        setUploadingState(false);
+      }
+    }
+    onChange(resetValue ?? "", "image");
   };
 
   const hasPreview = Boolean(value && value.trim().length > 0);
@@ -162,7 +212,7 @@ export function PhotoDropzone({
       <input
         ref={inputRef}
         type="file"
-        accept={ACCEPTED_IMAGE_TYPES}
+        accept={resolvedAccept}
         onChange={(e) => void handleFile(e.target.files?.[0])}
         className="hidden"
       />
@@ -185,13 +235,24 @@ export function PhotoDropzone({
                 objectFit === "contain" ? "bg-cg-swan/70 p-3" : "bg-cg-black/5"
               }`}
             >
-              <img
-                src={getMediaUrl(value)}
-                alt={previewAlt}
-                className={`h-full w-full ${
-                  objectFit === "contain" ? "object-contain" : "object-cover"
-                }`}
-              />
+              {isVideoPreview ? (
+                <video
+                  src={getMediaUrl(value)}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <img
+                  src={getMediaUrl(value)}
+                  alt={previewAlt}
+                  className={`h-full w-full ${
+                    objectFit === "contain" ? "object-contain" : "object-cover"
+                  }`}
+                />
+              )}
               {isUploading && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-cg-black/60 text-cg-white">
                   <Loader2 className="h-5 w-5 animate-spin" />
@@ -262,10 +323,12 @@ export function PhotoDropzone({
               className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 bg-cg-royale px-4 text-[11px] font-semibold tracking-[0.12em] text-cg-white uppercase transition-colors hover:bg-cg-sapphire disabled:opacity-60"
             >
               <FolderOpen className="h-4 w-4" />
-              Parcourir mes photos / fichiers
+              {allowHeroMp4
+                ? "Parcourir photo / vidéo MP4"
+                : "Parcourir mes photos / fichiers"}
             </button>
 
-            <p className="text-[10px] text-cg-muted">{helperText}</p>
+            <p className="text-[10px] text-cg-muted">{resolvedHelper}</p>
           </div>
         )}
       </div>
