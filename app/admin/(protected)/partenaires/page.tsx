@@ -426,7 +426,7 @@ export default function AdminPartenairesPage() {
                       <img
                         src={getMediaUrl(p.logo_url)}
                         alt={p.name}
-                        className="max-h-full max-w-full object-contain grayscale"
+                        className="max-h-full max-w-full object-contain"
                       />
                     ) : (
                       <Handshake className="h-4 w-4 text-cg-muted/60" />
@@ -583,7 +583,7 @@ export default function AdminPartenairesPage() {
                       <img
                         src={getMediaUrl(logoUrl)}
                         alt="Aperçu logo"
-                        className="max-h-full max-w-full object-contain grayscale"
+                        className="max-h-full max-w-full object-contain"
                       />
                     </div>
                   )}

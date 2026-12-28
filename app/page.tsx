@@ -135,7 +135,7 @@ export default async function HomePage() {
                     <img
                       src={getMediaUrl(project.cover_url)}
                       alt={project.title}
-                      className="h-full w-full object-cover grayscale contrast-105 transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                      className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                     />
                     {project.discipline?.name && (
                       <span className="absolute top-4 left-4 bg-cg-royale/95 px-3 py-1 text-[10px] font-semibold tracking-[0.18em] text-cg-quicksand uppercase">
@@ -209,7 +209,7 @@ export default async function HomePage() {
                     <img
                       src={getMediaUrl(partner.logo_url)}
                       alt={partner.name}
-                      className="max-h-10 w-auto object-contain grayscale transition-all hover:grayscale-0"
+                      className="max-h-10 w-auto object-contain transition-all"
                     />
                   ) : (
                     <span className="text-xs font-semibold tracking-[0.14em] text-cg-ink uppercase">

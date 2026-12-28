@@ -859,7 +859,7 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
                     <img
                       src={getMediaUrl(coverUrl)}
                       alt="Couverture"
-                      className="h-full w-full object-cover grayscale contrast-105"
+                      className="h-full w-full object-cover"
                     />
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-1 px-4 text-center text-xs text-cg-white/70">
@@ -1231,7 +1231,7 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
                                 <img
                                   src={getMediaUrl(photo.url)}
                                   alt={photo.caption || activeDetail.title}
-                                  className="h-full w-full object-cover grayscale"
+                                  className="h-full w-full object-cover"
                                 />
                                 <button
                                   type="button"
@@ -1264,7 +1264,7 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
                 <img
                   src={getMediaUrl(coverUrl)}
                   alt={title}
-                  className="h-full w-full object-cover grayscale contrast-105"
+                  className="h-full w-full object-cover"
                 />
                 {activeDisciplineName && (
                   <span className="absolute top-4 left-4 bg-cg-royale px-3 py-1 text-[10px] font-semibold tracking-[0.18em] text-cg-quicksand uppercase">
@@ -1343,7 +1343,7 @@ export function ProjectEditorClient({ projectId }: ProjectEditorClientProps) {
                           <img
                             src={getMediaUrl(photo.url)}
                             alt={photo.caption || detail.title}
-                            className="h-full w-full object-cover grayscale"
+                            className="h-full w-full object-cover"
                           />
                         </div>
                       ))}

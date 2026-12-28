@@ -32,7 +32,7 @@ export function HeroVideo({ mode = "image", videoSrc, posterSrc }: HeroVideoProp
             setPosterError(true);
           }
         }}
-        className="animate-hero-drift absolute inset-0 h-full w-full object-cover object-center grayscale contrast-110"
+        className="animate-hero-drift absolute inset-0 h-full w-full object-cover object-center"
       />
 
       {showVideo && videoSrc && (

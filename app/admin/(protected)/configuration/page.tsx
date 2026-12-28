@@ -303,7 +303,7 @@ export default function AdminConfigurationPage() {
                   <img
                     src={getMediaUrl(heroMediaUrl)}
                     alt="Arrière-plan d'accueil"
-                    className="h-full w-full object-cover grayscale contrast-110"
+                    className="h-full w-full object-cover"
                   />
                 )}
                 <span className="absolute top-3 left-3 bg-cg-royale/90 px-2.5 py-1 text-[10px] font-semibold tracking-[0.16em] text-cg-quicksand uppercase">

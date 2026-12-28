@@ -202,7 +202,7 @@ export function ProjectDetailClient({ project }: ProjectDetailClientProps) {
                     <img
                       src={getMediaUrl(item.public_url)}
                       alt={item.alt_text || item.caption || project.title}
-                      className="h-full w-full object-cover grayscale contrast-105 transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+                      className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
                     />
                     <span className="absolute right-3 bottom-3 inline-flex h-9 w-9 items-center justify-center bg-cg-black/80 text-cg-white opacity-0 transition-opacity duration-200 group-hover:opacity-100">
                       <Expand className="h-4 w-4" />
@@ -280,7 +280,7 @@ export function ProjectDetailClient({ project }: ProjectDetailClientProps) {
             <img
               src={getMediaUrl(activeMedia.public_url)}
               alt={activeMedia.alt_text || activeMedia.caption || project.title}
-              className="max-h-[76vh] max-w-full object-contain grayscale contrast-105"
+              className="max-h-[76vh] max-w-full object-contain"
             />
 
             {mediaList.length > 1 && (

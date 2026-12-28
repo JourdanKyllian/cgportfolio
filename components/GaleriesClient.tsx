@@ -137,7 +137,7 @@ export function GaleriesClient({
                 <img
                   src={getMediaUrl(featuredProject.cover_url)}
                   alt={featuredProject.title}
-                  className="h-full w-full object-cover grayscale contrast-105"
+                  className="h-full w-full object-cover"
                 />
                 <span className="absolute top-4 left-4 bg-cg-black/85 px-3 py-1 text-[10px] font-semibold tracking-[0.18em] text-cg-quicksand uppercase">
                   Reportage à la une
@@ -228,7 +228,7 @@ export function GaleriesClient({
                       <img
                         src={getMediaUrl(project.cover_url)}
                         alt={project.title}
-                        className="h-full w-full object-cover grayscale contrast-105 transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                        className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                       />
                       {project.discipline?.name && (
                         <span className="absolute top-3 left-3 bg-cg-black/85 px-2.5 py-1 text-[10px] font-semibold tracking-[0.16em] text-cg-quicksand uppercase">

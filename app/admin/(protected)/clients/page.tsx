@@ -481,7 +481,7 @@ export default function AdminClientsPage() {
                 <img
                   src={getMediaUrl(client.photo_url)}
                   alt={client.name}
-                  className="absolute inset-0 h-full w-full object-cover grayscale contrast-110 transition-transform duration-500 group-hover:scale-105"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               ) : (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-cg-royale via-cg-royale to-cg-black/90 text-cg-white/25">
@@ -591,7 +591,7 @@ export default function AdminClientsPage() {
                     <img
                       src={getMediaUrl(client.photo_url)}
                       alt={client.name}
-                      className="h-full w-full object-cover grayscale"
+                      className="h-full w-full object-cover"
                     />
                   ) : (
                     getInitials(client.name)
@@ -702,7 +702,7 @@ export default function AdminClientsPage() {
                     <img
                       src={getMediaUrl(detailClient.photo_url)}
                       alt={detailClient.name}
-                      className="h-full w-full object-cover grayscale contrast-110"
+                      className="h-full w-full object-cover"
                     />
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center text-cg-quicksand/75">
@@ -891,7 +891,7 @@ export default function AdminClientsPage() {
                       <img
                         src={getMediaUrl(photoUrl)}
                         alt={name || "Aperçu"}
-                        className="h-full w-full object-cover grayscale contrast-110"
+                        className="h-full w-full object-cover"
                       />
                     ) : (
                       <div className="flex h-full flex-col items-center justify-center text-cg-quicksand/75">

@@ -319,7 +319,7 @@ export default function AdminDashboardPage() {
                         <img
                           src={getMediaUrl(project.cover_url)}
                           alt={project.title}
-                          className="h-full w-full object-cover grayscale"
+                          className="h-full w-full object-cover"
                         />
                       )}
                     </div>
