@@ -464,9 +464,9 @@ export default function AdminClientsPage() {
               ) : (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-cg-royale via-cg-royale to-cg-black/90 text-cg-white/25">
                   <img
-                    src="/images/cg-logo.png"
+                    src="/images/cg-logo-light.png"
                     alt="CG Audiovisuel"
-                    className="w-20 bg-cg-white/90 p-1.5 object-contain opacity-85"
+                    className="w-20 object-contain opacity-90"
                   />
                   <span className="mt-2.5 text-sm font-semibold tracking-[0.2em] text-cg-quicksand/80">
                     {getInitials(client.name)}
@@ -691,9 +691,9 @@ export default function AdminClientsPage() {
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center text-cg-quicksand/75">
                       <img
-                        src="/images/cg-logo.png"
+                        src="/images/cg-logo-light.png"
                         alt="CG Audiovisuel"
-                        className="w-16 bg-cg-white/90 p-1 object-contain"
+                        className="w-16 object-contain opacity-90"
                       />
                       <span className="mt-1 text-xs font-semibold tracking-[0.2em]">
                         {getInitials(detailClient.name)}
@@ -703,9 +703,9 @@ export default function AdminClientsPage() {
 
                   {/* Cachet officiel rond */}
                   <img
-                    src="/images/cg-logo.png"
+                    src="/images/cg-logo-light.png"
                     alt="CG Audiovisuel"
-                    className="pointer-events-none absolute right-2 bottom-2 h-8 w-auto rounded bg-cg-white/95 p-0.5 object-contain shadow-sm"
+                    className="pointer-events-none absolute right-2 bottom-2 h-8 w-auto object-contain drop-shadow"
                   />
 
                   {detailClient.to_recontact && (

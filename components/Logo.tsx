@@ -12,21 +12,11 @@ export function Logo({ inverted = false, className = "" }: LogoProps) {
       aria-label="CG Audiovisuel — Accueil"
       className={`group inline-flex items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cg-sapphire ${className}`}
     >
-      <span
-        className={`inline-flex items-center justify-center transition-opacity duration-200 group-hover:opacity-90 ${
-          inverted ? "bg-cg-white/95 px-2.5 py-1 shadow-sm" : ""
-        }`}
-      >
-        <img
-          src="/images/cg-logo.png"
-          alt="CG Audiovisuel"
-          className={
-            inverted
-              ? "h-8 w-auto object-contain sm:h-9"
-              : "h-10 w-auto object-contain sm:h-11"
-          }
-        />
-      </span>
+      <img
+        src={inverted ? "/images/cg-logo-light.png" : "/images/cg-logo.png"}
+        alt="CG Audiovisuel"
+        className="h-10 w-auto object-contain transition-opacity duration-200 group-hover:opacity-90 sm:h-11"
+      />
     </Link>
   );
 }
