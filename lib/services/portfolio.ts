@@ -88,7 +88,17 @@ export async function getPublicPartners(): Promise<PartnerItem[]> {
       .order("display_order", { ascending: true });
 
     if (error || !data) return [];
-    return data as PartnerItem[];
+    return data.map((row) => {
+      const links =
+        row.links && typeof row.links === "object"
+          ? (row.links as Record<string, string>)
+          : {};
+      return {
+        ...row,
+        links,
+        website_url: links.website ?? "",
+      } as PartnerItem;
+    });
   } catch {
     return [];
   }

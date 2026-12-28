@@ -78,6 +78,7 @@ export interface PartnerItem {
   name: string;
   logo_url: string;
   website_url: string;
+  links?: Record<string, string>;
   display_order: number;
   is_visible: boolean;
   created_at?: string;

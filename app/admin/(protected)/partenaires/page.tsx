@@ -14,10 +14,35 @@ import {
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { getMediaUrl, uploadMediaToStorage } from "@/lib/storage";
+import { optimizeImageToWebP } from "@/lib/mediaOptimize";
 import { purgeCache } from "@/app/actions/revalidate";
 import type { PartnerItem } from "@/types";
 
 const PAGE_SIZE = 15;
+
+function normalizePartner(row: Record<string, unknown>): PartnerItem {
+  const rawLinks =
+    row.links && typeof row.links === "object" && !Array.isArray(row.links)
+      ? (row.links as Record<string, string>)
+      : {};
+  return {
+    id: Number(row.id),
+    user_id: typeof row.user_id === "string" ? row.user_id : undefined,
+    name: typeof row.name === "string" ? row.name : "",
+    logo_url: typeof row.logo_url === "string" ? row.logo_url : "",
+    website_url:
+      typeof rawLinks.website === "string"
+        ? rawLinks.website
+        : typeof row.website_url === "string"
+          ? row.website_url
+          : "",
+    links: rawLinks,
+    display_order: Number(row.display_order ?? 0),
+    is_visible: Boolean(row.is_visible ?? true),
+    created_at:
+      typeof row.created_at === "string" ? row.created_at : undefined,
+  };
+}
 
 export default function AdminPartenairesPage() {
   const [partners, setPartners] = useState<PartnerItem[]>([]);
@@ -28,6 +53,7 @@ export default function AdminPartenairesPage() {
   // Modale création / édition
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingLinks, setEditingLinks] = useState<Record<string, string>>({});
   const [name, setName] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
@@ -74,7 +100,11 @@ export default function AdminPartenairesPage() {
       .select("*")
       .order("display_order", { ascending: true });
 
-    if (data) setPartners(data as PartnerItem[]);
+    if (data) {
+      setPartners(
+        data.map((row) => normalizePartner(row as Record<string, unknown>))
+      );
+    }
     setIsLoading(false);
   };
 
@@ -91,7 +121,11 @@ export default function AdminPartenairesPage() {
         .order("display_order", { ascending: true });
 
       if (!active) return;
-      if (data) setPartners(data as PartnerItem[]);
+      if (data) {
+        setPartners(
+          data.map((row) => normalizePartner(row as Record<string, unknown>))
+        );
+      }
       setIsLoading(false);
     };
     void init();
@@ -134,6 +168,7 @@ export default function AdminPartenairesPage() {
 
   const openCreateModal = () => {
     setEditingId(null);
+    setEditingLinks({});
     setName("");
     setLogoUrl("");
     setWebsiteUrl("");
@@ -144,6 +179,7 @@ export default function AdminPartenairesPage() {
 
   const openEditModal = (partner: PartnerItem) => {
     setEditingId(partner.id);
+    setEditingLinks(partner.links ?? {});
     setName(partner.name);
     setLogoUrl(partner.logo_url ?? "");
     setWebsiteUrl(partner.website_url ?? "");
@@ -155,21 +191,29 @@ export default function AdminPartenairesPage() {
   const closeModal = () => {
     setIsModalOpen(false);
     setEditingId(null);
+    setEditingLinks({});
     setModalError(null);
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setModalError(null);
     setIsUploading(true);
-    const res = await uploadMediaToStorage(file, "partners");
-    setIsUploading(false);
-    if ("error" in res) {
-      setLogoUrl(URL.createObjectURL(file));
-    } else {
-      setLogoUrl(res.publicUrl);
+    try {
+      const optimized = await optimizeImageToWebP(file, 800, 0.9);
+      const res = await uploadMediaToStorage(optimized.file, "partners");
+      if ("error" in res) {
+        setModalError(res.error);
+      } else {
+        setLogoUrl(res.publicUrl);
+      }
+    } catch {
+      setModalError("Impossible de préparer le logo pour l'envoi.");
+    } finally {
+      setIsUploading(false);
+      e.target.value = "";
     }
-    e.target.value = "";
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -226,11 +270,19 @@ export default function AdminPartenairesPage() {
     const userId = authData.user?.id;
     if (!userId) return;
 
+    const trimmedWebsite = websiteUrl.trim();
+    const nextLinks: Record<string, string> = { ...editingLinks };
+    if (trimmedWebsite) {
+      nextLinks.website = trimmedWebsite;
+    } else {
+      delete nextLinks.website;
+    }
+
     const payload = {
       user_id: userId,
       name: trimmedName,
       logo_url: logoUrl.trim(),
-      website_url: websiteUrl.trim(),
+      links: nextLinks,
       is_visible: isVisible,
     };
 

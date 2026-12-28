@@ -274,7 +274,14 @@ export default function AdminDisciplinesPage() {
       return;
     }
 
-    await supabase.from("disciplines").delete().eq("id", disc.id);
+    const { error } = await supabase
+      .from("categories")
+      .delete()
+      .eq("id", disc.id);
+    if (error) {
+      setFeedback({ text: error.message, type: "error" });
+      return;
+    }
     setFeedback({ text: `Catégorie « ${disc.name} » supprimée.`, type: "success" });
     await purgeCache();
     await load();
