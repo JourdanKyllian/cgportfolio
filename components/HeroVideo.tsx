@@ -55,7 +55,7 @@ export function HeroVideo({ mode = "image", videoSrc, posterSrc }: HeroVideoProp
         className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/30 to-black/75"
       />
 
-      <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-16 sm:px-8 sm:pb-20 lg:px-10 lg:pb-24 2xl:max-w-[1520px] 2xl:px-12">
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-16 sm:px-8 sm:pb-20 lg:px-10 lg:pb-24">
         <div className="max-w-3xl">
           <p className="text-[11px] font-medium tracking-[0.26em] text-cg-quicksand uppercase sm:text-xs">
             CG Audiovisuel — Photographie &amp; Vidéo Équestre

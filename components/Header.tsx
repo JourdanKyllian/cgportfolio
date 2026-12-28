@@ -43,7 +43,7 @@ export function Header() {
           : "border-b border-cg-shellstone bg-cg-swan/95 text-cg-black backdrop-blur-md"
       }`}
     >
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10 2xl:max-w-[1520px] 2xl:px-12">
+      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
         <Logo inverted={isTransparent} />
 
         <nav

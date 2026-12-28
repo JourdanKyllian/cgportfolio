@@ -19,7 +19,7 @@ export function Footer({
 
   return (
     <footer className="w-full border-t border-cg-shellstone bg-cg-white px-6 pt-14 pb-8 text-cg-ink">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-10 md:flex-row 2xl:max-w-[1520px]">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-10 md:flex-row">
         {/* Logo officiel CG Audiovisuel */}
         <Link
           href="/"
@@ -61,7 +61,7 @@ export function Footer({
       </div>
 
       {/* Barre inférieure */}
-      <div className="mx-auto mt-12 flex max-w-7xl flex-col items-center justify-between gap-4 border-t border-cg-shellstone/80 pt-6 text-[10px] font-semibold tracking-[0.18em] text-cg-muted uppercase md:flex-row 2xl:max-w-[1520px]">
+      <div className="mx-auto mt-12 flex max-w-7xl flex-col items-center justify-between gap-4 border-t border-cg-shellstone/80 pt-6 text-[10px] font-semibold tracking-[0.18em] text-cg-muted uppercase md:flex-row">
         <Link
           href="/admin/login"
           className="cursor-default tabular-nums transition-colors outline-none hover:text-cg-ink"

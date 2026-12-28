@@ -27,7 +27,7 @@ export function PublicShell({ children, footerSettings }: PublicShellProps) {
   }
 
   if (isAdmin) {
-    return <>{children}</>;
+    return <div className="cg-admin-scope contents">{children}</div>;
   }
 
   return (

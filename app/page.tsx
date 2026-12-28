@@ -47,7 +47,7 @@ export default async function HomePage() {
         id="editorial"
         className="scroll-mt-20 bg-cg-swan py-16 sm:py-24 lg:py-28"
       >
-        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10 2xl:max-w-[1520px] 2xl:px-12">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-7">
               <p className="text-[11px] font-semibold tracking-[0.22em] text-cg-sapphire uppercase">
@@ -104,7 +104,7 @@ export default async function HomePage() {
 
       {/* 2. Portfolio Éditorial — Derniers Reportages */}
       <section className="border-t border-cg-shellstone/80 bg-cg-white py-20 sm:py-28">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10 2xl:max-w-[1520px] 2xl:px-12">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
             <div>
               <p className="text-[11px] font-semibold tracking-[0.22em] text-cg-sapphire uppercase">
@@ -189,7 +189,7 @@ export default async function HomePage() {
       {/* 3. Partenaires / Clients prestigieux (affiché dès qu'au moins 1 partenaire est actif) */}
       {partners.length > 0 && (
         <section className="border-t border-cg-shellstone/80 bg-cg-swan py-16 sm:py-20">
-          <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10 2xl:max-w-[1520px] 2xl:px-12">
+          <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
             <p className="text-center text-[11px] font-semibold tracking-[0.22em] text-cg-sapphire uppercase">
               Confiance &amp; Rayonnements
             </p>
@@ -225,7 +225,7 @@ export default async function HomePage() {
 
       {/* 4. Rappel Prestations vers /prestations */}
       <section className="border-t border-cg-shellstone bg-cg-royale py-20 text-cg-white sm:py-24">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-5 sm:px-8 lg:flex-row lg:items-center lg:px-10 2xl:max-w-[1520px] 2xl:px-12">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-5 sm:px-8 lg:flex-row lg:items-center lg:px-10">
           <div className="max-w-2xl">
             <p className="text-[11px] font-semibold tracking-[0.22em] text-cg-quicksand uppercase">
               Photo &amp; Vidéo

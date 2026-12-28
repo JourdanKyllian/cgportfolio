@@ -21,6 +21,13 @@
     color: var(--color-cg-ink);
   }
 
+  /* Mise à l'échelle fluide pour écrans 2K / ultrawide 21:9 (site public uniquement, admin reste à 16px) */
+  @media (min-width: 2048px) {
+    html:not(:has(.cg-admin-scope)) {
+      font-size: clamp(16px, 0.7vw + 1.8px, 24px);
+    }
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: var(--color-cg-swan);
@@ -81,6 +88,10 @@
   @page {
     size: A4;
     margin: 0;
+  }
+
+  html {
+    font-size: 16px !important;
   }
 
   body.printing-moodboard > *:not(#moodboard-print-portal) {
